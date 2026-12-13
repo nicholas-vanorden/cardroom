@@ -49,7 +49,7 @@ export interface Tournament extends PublicTournament {
 	countsTowardLeaderboard: boolean;
 }
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type PublishResult = { ok: true } | { ok: false; error: string };
 
 export type CreateTournamentResult =
 	| { ok: true; tournament: Tournament }
@@ -143,7 +143,7 @@ export function createCardRoom(db: D1Database) {
 		},
 
 		/** Publishes a Draft, which puts it on the public schedule. */
-		async publishTournament(id: number, _now: Date): Promise<ActionResult> {
+		async publishTournament(id: number): Promise<PublishResult> {
 			const { meta } = await db
 				.prepare(`UPDATE tournaments SET status = 'published' WHERE id = ? AND status = 'draft'`)
 				.bind(id)

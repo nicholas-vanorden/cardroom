@@ -5,8 +5,21 @@ import { env } from 'cloudflare:workers';
 /** Stands in for the Cloudflare Access identity when running locally. */
 const DEVELOPMENT_ADMIN_EMAIL = 'admin@localhost';
 
-function isAdminPath(pathname: string): boolean {
-	return pathname === '/admin' || pathname.startsWith('/admin/');
+function isUnderAdmin(path: string): boolean {
+	return path === '/admin' || path.startsWith('/admin/');
+}
+
+/**
+ * Whether a request reaches the admin area. SvelteKit matches routes on the decoded path,
+ * so the raw URL alone isn't enough: `/%61dmin` would slip past a check on it.
+ */
+function isAdminRequest(routeId: string | null, pathname: string): boolean {
+	if (routeId !== null && isUnderAdmin(routeId)) return true;
+	try {
+		return isUnderAdmin(decodeURIComponent(pathname).toLowerCase());
+	} catch {
+		return true; // a path that can't be decoded gets no benefit of the doubt
+	}
 }
 
 /**
@@ -33,7 +46,7 @@ function migrateLocalDatabase(): Promise<void> {
 export const handle: Handle = async ({ event, resolve }) => {
 	if (dev) await migrateLocalDatabase();
 
-	if (isAdminPath(event.url.pathname)) {
+	if (isAdminRequest(event.route.id, event.url.pathname)) {
 		const adminEmail = adminIdentity();
 		if (!adminEmail) return new Response('Forbidden', { status: 403 });
 		event.locals.adminEmail = adminEmail;

@@ -1,10 +1,11 @@
 <script lang="ts">
 	import type { PublicTournament } from '#lib/server/cardroom/index.ts';
-	import { formatCardRoomTime, formatDollars } from '#lib/time.ts';
+	import { formatDollars } from '#lib/money.ts';
+	import { formatCardRoomTime } from '#lib/time.ts';
 
 	let { tournament }: { tournament: PublicTournament } = $props();
 
-	const chips = (n: number) => n.toLocaleString('en-US');
+	const formatChips = (n: number) => n.toLocaleString('en-US');
 </script>
 
 <dl class="details">
@@ -18,7 +19,7 @@
 	<dd>{formatDollars(tournament.buyInCents)}</dd>
 
 	<dt>Starting chips</dt>
-	<dd>{chips(tournament.startingChips)}</dd>
+	<dd>{formatChips(tournament.startingChips)}</dd>
 
 	<dt>Rebuys</dt>
 	<dd>
@@ -34,7 +35,7 @@
 		{#if tournament.addOnPriceCents === null || tournament.addOnChips === null}
 			None
 		{:else}
-			{formatDollars(tournament.addOnPriceCents)} for {chips(tournament.addOnChips)} chips
+			{formatDollars(tournament.addOnPriceCents)} for {formatChips(tournament.addOnChips)} chips
 		{/if}
 	</dd>
 

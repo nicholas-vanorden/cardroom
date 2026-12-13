@@ -9,7 +9,11 @@ const migrations = import.meta.glob('/migrations/*.sql', {
 	eager: true
 }) as Record<string, string>;
 
-/** Splits a migration into statements, dropping comment lines. */
+/**
+ * Splits a migration into statements, dropping whole-line comments. This is enough for plain
+ * DDL. A migration with a trigger (`BEGIN ... END;`) or a `;` at the end of a line inside a
+ * string needs a smarter splitter here, or it will fail during `vite dev` only.
+ */
 function statements(sql: string): string[] {
 	return sql
 		.split('\n')

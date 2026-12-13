@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatCardRoomTime, formatDollars } from '#lib/time.ts';
+	import { formatDollars } from '#lib/money.ts';
+	import { formatCardRoomTime } from '#lib/time.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();

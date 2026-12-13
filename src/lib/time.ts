@@ -55,13 +55,6 @@ export function fromCardRoomLocal(local: string): Date | null {
 	return new Date(utcMs);
 }
 
-/** Formats an instant as Card Room wall-clock time, "YYYY-MM-DDTHH:mm". */
-export function toCardRoomLocal(instant: Date): string {
-	const p = wallClockParts(instant);
-	const pad = (n: number) => String(n).padStart(2, '0');
-	return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
-}
-
 const displayFormatter = new Intl.DateTimeFormat('en-US', {
 	timeZone: CARD_ROOM_TIME_ZONE,
 	weekday: 'short',
@@ -76,11 +69,4 @@ const displayFormatter = new Intl.DateTimeFormat('en-US', {
 /** Formats an instant for people to read, e.g. "Thu, Dec 17, 2026, 7:00 PM MST". */
 export function formatCardRoomTime(instant: Date | string): string {
 	return displayFormatter.format(typeof instant === 'string' ? new Date(instant) : instant);
-}
-
-/** Formats integer cents as dollars, e.g. 6050 → "$60.50", 6000 → "$60". */
-export function formatDollars(cents: number): string {
-	const dollars = cents / 100;
-	const digits = Number.isInteger(dollars) ? 0 : 2;
-	return `$${dollars.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }

@@ -16,7 +16,6 @@ CREATE TABLE tournaments (
 	show_registrant_names INTEGER NOT NULL DEFAULT 0 CHECK (show_registrant_names IN (0, 1)),
 	counts_toward_leaderboard INTEGER NOT NULL DEFAULT 1 CHECK (counts_toward_leaderboard IN (0, 1)),
 	status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'cancelled')),
-	results_posted_at TEXT,
 	created_at TEXT NOT NULL,
 	CHECK (registration_deadline <= starts_at),
 	CHECK ((add_on_price_cents IS NULL) = (add_on_chips IS NULL))

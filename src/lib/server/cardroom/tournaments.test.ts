@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { createCardRoom, type TournamentFields } from './index';
+import { createCardRoom, type TournamentFields } from './index.ts';
 
 const now = new Date('2026-12-01T18:00:00Z');
 
@@ -32,13 +32,13 @@ async function createDraft(overrides: Partial<TournamentFields> = {}) {
 describe('public schedule', () => {
 	it('lists a Published Tournament but not a Draft', async () => {
 		const room = createCardRoom(env.DB);
-		const published = await createDraft({ name: 'Published game' });
-		await createDraft({ name: 'Draft game' });
-		await room.publishTournament(published.id, now);
+		const published = await createDraft({ name: 'Published Tournament' });
+		await createDraft({ name: 'Draft Tournament' });
+		await room.publishTournament(published.id);
 
 		const schedule = await room.listSchedule(now);
 
-		expect(schedule.map((t) => t.name)).toEqual(['Published game']);
+		expect(schedule.map((t) => t.name)).toEqual(['Published Tournament']);
 	});
 
 	it('lists only Tournaments that have not started, soonest first', async () => {
@@ -48,7 +48,7 @@ describe('public schedule', () => {
 			await createDraft({ name: 'Already started', startsAt: '2026-12-01T10:00' }),
 			await createDraft({ name: 'Tomorrow', startsAt: '2026-12-02T19:00' })
 		];
-		for (const t of created) await room.publishTournament(t.id, now);
+		for (const t of created) await room.publishTournament(t.id);
 
 		const schedule = await room.listSchedule(now); // now is 11:00 AM MST on Dec 1
 
@@ -61,7 +61,7 @@ describe('Admin Tournament list', () => {
 		const room = createCardRoom(env.DB);
 		const later = await createDraft({ name: 'Later', startsAt: '2026-12-20T19:00' });
 		await createDraft({ name: 'Sooner', startsAt: '2026-12-05T19:00' });
-		await room.publishTournament(later.id, now);
+		await room.publishTournament(later.id);
 
 		const list = await room.listTournaments();
 
@@ -77,23 +77,23 @@ describe('publishing', () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft();
 
-		expect(await room.publishTournament(draft.id, now)).toEqual({ ok: true });
+		expect(await room.publishTournament(draft.id)).toEqual({ ok: true });
 		expect((await room.getTournament(draft.id))?.status).toBe('published');
 	});
 
 	it('refuses to publish a Tournament that is not a Draft', async () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft();
-		await room.publishTournament(draft.id, now);
+		await room.publishTournament(draft.id);
 
-		expect(await room.publishTournament(draft.id, now)).toEqual({
+		expect(await room.publishTournament(draft.id)).toEqual({
 			ok: false,
 			error: 'Only a Draft can be published.'
 		});
 	});
 
 	it('refuses to publish a Tournament that does not exist', async () => {
-		expect(await createCardRoom(env.DB).publishTournament(999, now)).toEqual({
+		expect(await createCardRoom(env.DB).publishTournament(999)).toEqual({
 			ok: false,
 			error: 'Tournament not found.'
 		});
@@ -116,7 +116,7 @@ describe('public Tournament page', () => {
 			notes: 'Food at the break.',
 			seatLimit: '50'
 		});
-		await room.publishTournament(draft.id, now);
+		await room.publishTournament(draft.id);
 
 		const page = await room.getPublicTournament(draft.id);
 

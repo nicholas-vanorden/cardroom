@@ -47,7 +47,7 @@ A custom domain still needs to be bought. Until then, development runs locally a
 
 ## Development
 
-Requires Node.js 22.18+ and **npm 11** (`npm install -g npm@11`). npm 10 crashes while resolving this project's dependencies, and only npm 11 reads the `allowScripts` approvals in `package.json`.
+Requires Node.js 22.18+ (22.23+ to get version 1.x of the `cf` CLI) and **npm 11** (`npm install -g npm@11`). npm 10 crashes while resolving this project's dependencies, and only npm 11 reads the `allowScripts` approvals in `package.json`.
 
 ```sh
 npm install
@@ -56,7 +56,7 @@ npm test        # domain tests, run in the Workers runtime against a real local 
 npm run check   # typecheck
 ```
 
-- **Database.** Migrations live in `migrations/`. During `npm run dev` the app applies any pending ones to its local database on the first request. Local data is kept in `.cloudflare/state/`; delete that folder to start over.
+- **Database.** Migrations live in `migrations/`. During `npm run dev` the app applies any pending ones to its local database on the first request. Local data is kept in `.cloudflare/state/`; delete that folder to start over. `npm run preview` doesn't apply migrations, so run `npm run dev` once first. See ADR 0005.
 - **Admin sign-in.** Locally, `/admin` is open and you're signed in as `admin@localhost`. When deployed, admin requests are refused until Cloudflare Access verification is added (issue #6).
 - **Configuration.** The Worker and its D1 binding are defined in `cloudflare.config.ts`.
 

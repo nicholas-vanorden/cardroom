@@ -16,7 +16,7 @@ export const load: PageServerLoad = async ({ params }) => {
 
 export const actions: Actions = {
 	publish: async ({ params }) => {
-		const result = await cardRoom().publishTournament(tournamentId(params.id), new Date());
+		const result = await cardRoom().publishTournament(tournamentId(params.id));
 		if (!result.ok) return fail(400, { error: result.error });
 		return { published: true };
 	}

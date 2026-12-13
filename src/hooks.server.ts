@@ -1,0 +1,42 @@
+import { dev } from '$app/env';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { env } from 'cloudflare:workers';
+
+/** Stands in for the Cloudflare Access identity when running locally. */
+const DEVELOPMENT_ADMIN_EMAIL = 'admin@localhost';
+
+function isAdminPath(pathname: string): boolean {
+	return pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
+/**
+ * Every admin request needs an Admin identity (ADR 0002). Locally that is the development
+ * identity. Deployed, nothing is accepted until Cloudflare Access verification is added (#6).
+ */
+function adminIdentity(): string | null {
+	return dev ? DEVELOPMENT_ADMIN_EMAIL : null;
+}
+
+let localMigrations: Promise<void> | undefined;
+
+/** In development, brings the local database up to date before the first request. */
+function migrateLocalDatabase(): Promise<void> {
+	localMigrations ??= import('#lib/server/dev-migrations.ts')
+		.then(({ applyDevMigrations }) => applyDevMigrations(env.DB))
+		.catch((e) => {
+			localMigrations = undefined;
+			throw e;
+		});
+	return localMigrations;
+}
+
+export const handle: Handle = async ({ event, resolve }) => {
+	if (dev) await migrateLocalDatabase();
+
+	if (isAdminPath(event.url.pathname)) {
+		const adminEmail = adminIdentity();
+		if (!adminEmail) return new Response('Forbidden', { status: 403 });
+		event.locals.adminEmail = adminEmail;
+	}
+	return resolve(event);
+};

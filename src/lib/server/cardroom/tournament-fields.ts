@@ -1,0 +1,113 @@
+import { fromCardRoomLocal } from '#lib/time.ts';
+import type { TournamentFields } from './index.ts';
+
+export type FieldErrors = Partial<Record<keyof TournamentFields, string>>;
+
+/** A Tournament's settings, validated and converted for storage. */
+export interface TournamentSettings {
+	name: string;
+	startsAt: Date;
+	registrationDeadline: Date;
+	buyInCents: number;
+	rebuyPriceCents: number | null;
+	rebuyPeriod: string | null;
+	addOnPriceCents: number | null;
+	addOnChips: number | null;
+	startingChips: number;
+	notes: string;
+	seatLimit: number;
+	showRegistrantNames: boolean;
+	countsTowardLeaderboard: boolean;
+}
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+const MONEY = /^\d+(\.\d{1,2})?$/;
+const WHOLE_NUMBER = /^\d+$/;
+const MONEY_ERROR = 'Enter a dollar amount, like 60 or 60.50.';
+const COUNT_ERROR = 'Enter a whole number greater than zero.';
+
+type Parsed<T> = { value: T | null; error?: string };
+
+/** Dollars ("60", "$60.50", "1,000") to cents. Blank is null. */
+function parseDollars(text: string): Parsed<number> {
+	const cleaned = text.trim().replace(/^\$/, '').replaceAll(',', '');
+	if (cleaned === '') return { value: null };
+	if (!MONEY.test(cleaned)) return { value: null, error: MONEY_ERROR };
+	const [whole, fraction = ''] = cleaned.split('.');
+	return { value: Number(whole) * 100 + Number(fraction.padEnd(2, '0')) };
+}
+
+/** A positive whole number ("20000" or "20,000"). Blank is null. */
+function parseCount(text: string): Parsed<number> {
+	const cleaned = text.trim().replaceAll(',', '');
+	if (cleaned === '') return { value: null };
+	if (!WHOLE_NUMBER.test(cleaned) || Number(cleaned) === 0) return { value: null, error: COUNT_ERROR };
+	return { value: Number(cleaned) };
+}
+
+/** Validates what an Admin entered for a Tournament. */
+export function parseTournamentFields(
+	fields: TournamentFields
+): { ok: true; settings: TournamentSettings } | { ok: false; errors: FieldErrors } {
+	const errors: FieldErrors = {};
+
+	/** Records a field's error, or a "required" error when it's blank. */
+	function check<T>(field: keyof TournamentFields, parsed: Parsed<T>, required?: string): T | null {
+		if (parsed.error) errors[field] = parsed.error;
+		else if (parsed.value === null && required) errors[field] = required;
+		return parsed.value;
+	}
+
+	const name = fields.name.trim();
+	if (name === '') errors.name = 'Enter a name.';
+
+	const startsAt = check('startsAt', { value: fromCardRoomLocal(fields.startsAt) }, 'Enter the date and start time.');
+	const buyInCents = check('buyIn', parseDollars(fields.buyIn), 'Enter the Buy-in.');
+	const rebuyPriceCents = check('rebuyPrice', parseDollars(fields.rebuyPrice));
+	const addOnPriceCents = check('addOnPrice', parseDollars(fields.addOnPrice));
+	const addOnChips = check('addOnChips', parseCount(fields.addOnChips));
+	const startingChips = check('startingChips', parseCount(fields.startingChips), 'Enter the starting chips.');
+	const seatLimit = check('seatLimit', parseCount(fields.seatLimit), 'Enter the Seat Limit.');
+
+	if (!errors.addOnPrice && !errors.addOnChips) {
+		if (addOnPriceCents !== null && addOnChips === null) errors.addOnChips = 'Enter the Add-on chips too.';
+		if (addOnPriceCents === null && addOnChips !== null) errors.addOnPrice = 'Enter the Add-on price too.';
+	}
+
+	let registrationDeadline: Date | null = null;
+	if (startsAt) {
+		if (fields.registrationDeadline.trim() === '') {
+			registrationDeadline = new Date(startsAt.getTime() - ONE_HOUR_MS);
+		} else {
+			registrationDeadline = fromCardRoomLocal(fields.registrationDeadline);
+			if (!registrationDeadline) {
+				errors.registrationDeadline =
+					'Enter a date and time, or leave blank for one hour before the start.';
+			} else if (registrationDeadline > startsAt) {
+				errors.registrationDeadline = 'Registration must close at or before the start time.';
+			}
+		}
+	}
+
+	if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+	return {
+		ok: true,
+		settings: {
+			name,
+			startsAt: startsAt!,
+			registrationDeadline: registrationDeadline!,
+			buyInCents: buyInCents!,
+			rebuyPriceCents,
+			rebuyPeriod: fields.rebuyPeriod.trim() || null,
+			addOnPriceCents,
+			addOnChips,
+			startingChips: startingChips!,
+			notes: fields.notes.trim(),
+			seatLimit: seatLimit!,
+			showRegistrantNames: fields.showRegistrantNames,
+			countsTowardLeaderboard: fields.countsTowardLeaderboard
+		}
+	};
+}

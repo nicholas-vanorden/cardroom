@@ -2,7 +2,7 @@
 
 Website for a single poker card room in Eureka, Montana. It publishes the tournament schedule, lets players register for tournaments online without creating an account, and shows past results and a leaderboard. Admins manage tournaments, registrations, and results.
 
-> **Status:** design is complete; no code has been written yet.
+> **Status:** in development. The walking skeleton is in place: admins can create and publish tournaments, and the public schedule shows them.
 
 ## What it does
 
@@ -38,12 +38,27 @@ Player accounts, online payments, multi-day or multi-flight tournaments, recurri
 | --- | --- |
 | Framework | [SvelteKit](https://svelte.dev/docs/kit) with `@sveltejs/adapter-cloudflare` |
 | Hosting | Cloudflare free tier |
-| Database | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite), run locally with `wrangler` |
+| Database | [Cloudflare D1](https://developers.cloudflare.com/d1/) (SQLite), run locally by the Cloudflare Vite plugin |
 | Admin sign-in | [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) in front of `/admin`; the app has no login code |
 | Email | [Resend](https://resend.com/) free plan (about 100 emails a day, 3,000 a month) |
 | Bot protection | [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) on the registration form |
 
 A custom domain still needs to be bought. Until then, development runs locally and on `workers.dev`, and real email and Cloudflare Access are switched off.
+
+## Development
+
+Requires Node.js 22.18+ and **npm 11** (`npm install -g npm@11`). npm 10 crashes while resolving this project's dependencies, and only npm 11 reads the `allowScripts` approvals in `package.json`.
+
+```sh
+npm install
+npm run dev     # http://localhost:5173 ; the admin area is at /admin
+npm test        # domain tests, run in the Workers runtime against a real local D1 database
+npm run check   # typecheck
+```
+
+- **Database.** Migrations live in `migrations/`. During `npm run dev` the app applies any pending ones to its local database on the first request. Local data is kept in `.cloudflare/state/`; delete that folder to start over.
+- **Admin sign-in.** Locally, `/admin` is open and you're signed in as `admin@localhost`. When deployed, admin requests are refused until Cloudflare Access verification is added (issue #6).
+- **Configuration.** The Worker and its D1 binding are defined in `cloudflare.config.ts`.
 
 ## Project docs
 

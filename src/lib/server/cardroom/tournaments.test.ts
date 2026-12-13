@@ -1,0 +1,289 @@
+import { env } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { createCardRoom, type TournamentFields } from './index';
+
+const now = new Date('2026-12-01T18:00:00Z');
+
+function fields(overrides: Partial<TournamentFields> = {}): TournamentFields {
+	return {
+		name: "Thursday Night Hold'em",
+		startsAt: '2026-12-17T19:00',
+		registrationDeadline: '',
+		buyIn: '60',
+		rebuyPrice: '40',
+		rebuyPeriod: 'Rebuys through the first 2 hours',
+		addOnPrice: '20',
+		addOnChips: '10000',
+		startingChips: '20000',
+		notes: '',
+		seatLimit: '40',
+		showRegistrantNames: false,
+		countsTowardLeaderboard: true,
+		...overrides
+	};
+}
+
+async function createDraft(overrides: Partial<TournamentFields> = {}) {
+	const result = await createCardRoom(env.DB).createTournament(fields(overrides), now);
+	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
+	return result.tournament;
+}
+
+describe('public schedule', () => {
+	it('lists a Published Tournament but not a Draft', async () => {
+		const room = createCardRoom(env.DB);
+		const published = await createDraft({ name: 'Published game' });
+		await createDraft({ name: 'Draft game' });
+		await room.publishTournament(published.id, now);
+
+		const schedule = await room.listSchedule(now);
+
+		expect(schedule.map((t) => t.name)).toEqual(['Published game']);
+	});
+
+	it('lists only Tournaments that have not started, soonest first', async () => {
+		const room = createCardRoom(env.DB);
+		const created = [
+			await createDraft({ name: 'Next week', startsAt: '2026-12-10T19:00' }),
+			await createDraft({ name: 'Already started', startsAt: '2026-12-01T10:00' }),
+			await createDraft({ name: 'Tomorrow', startsAt: '2026-12-02T19:00' })
+		];
+		for (const t of created) await room.publishTournament(t.id, now);
+
+		const schedule = await room.listSchedule(now); // now is 11:00 AM MST on Dec 1
+
+		expect(schedule.map((t) => t.name)).toEqual(['Tomorrow', 'Next week']);
+	});
+});
+
+describe('Admin Tournament list', () => {
+	it('lists every Tournament with its status, in start order', async () => {
+		const room = createCardRoom(env.DB);
+		const later = await createDraft({ name: 'Later', startsAt: '2026-12-20T19:00' });
+		await createDraft({ name: 'Sooner', startsAt: '2026-12-05T19:00' });
+		await room.publishTournament(later.id, now);
+
+		const list = await room.listTournaments();
+
+		expect(list.map((t) => [t.name, t.status])).toEqual([
+			['Sooner', 'draft'],
+			['Later', 'published']
+		]);
+	});
+});
+
+describe('publishing', () => {
+	it('publishes a Draft', async () => {
+		const room = createCardRoom(env.DB);
+		const draft = await createDraft();
+
+		expect(await room.publishTournament(draft.id, now)).toEqual({ ok: true });
+		expect((await room.getTournament(draft.id))?.status).toBe('published');
+	});
+
+	it('refuses to publish a Tournament that is not a Draft', async () => {
+		const room = createCardRoom(env.DB);
+		const draft = await createDraft();
+		await room.publishTournament(draft.id, now);
+
+		expect(await room.publishTournament(draft.id, now)).toEqual({
+			ok: false,
+			error: 'Only a Draft can be published.'
+		});
+	});
+
+	it('refuses to publish a Tournament that does not exist', async () => {
+		expect(await createCardRoom(env.DB).publishTournament(999, now)).toEqual({
+			ok: false,
+			error: 'Tournament not found.'
+		});
+	});
+});
+
+describe('public Tournament page', () => {
+	it('shows every public detail of a Published Tournament', async () => {
+		const room = createCardRoom(env.DB);
+		const draft = await createDraft({
+			name: 'Friday Deepstack',
+			startsAt: '2026-12-18T18:30',
+			registrationDeadline: '2026-12-18T12:00',
+			buyIn: '60.50',
+			rebuyPrice: '40',
+			rebuyPeriod: 'Rebuys through level 6',
+			addOnPrice: '20',
+			addOnChips: '10000',
+			startingChips: '25000',
+			notes: 'Food at the break.',
+			seatLimit: '50'
+		});
+		await room.publishTournament(draft.id, now);
+
+		const page = await room.getPublicTournament(draft.id);
+
+		expect(page).toEqual({
+			id: draft.id,
+			name: 'Friday Deepstack',
+			status: 'published',
+			startsAt: '2026-12-19T01:30:00.000Z',
+			registrationDeadline: '2026-12-18T19:00:00.000Z',
+			buyInCents: 6050,
+			rebuyPriceCents: 4000,
+			rebuyPeriod: 'Rebuys through level 6',
+			addOnPriceCents: 2000,
+			addOnChips: 10000,
+			startingChips: 25000,
+			notes: 'Food at the break.',
+			seatLimit: 50
+		});
+	});
+
+	it('shows nothing for a Draft or a Tournament that does not exist', async () => {
+		const room = createCardRoom(env.DB);
+		const draft = await createDraft();
+
+		expect(await room.getPublicTournament(draft.id)).toBeNull();
+		expect(await room.getPublicTournament(draft.id + 1000)).toBeNull();
+	});
+});
+
+describe('creating a Tournament', () => {
+	it('reads the start time as Mountain time, standard and daylight', async () => {
+		const winter = await createDraft({ startsAt: '2026-12-17T19:00' });
+		const summer = await createDraft({ startsAt: '2027-07-15T19:00' });
+
+		expect(winter.startsAt).toBe('2026-12-18T02:00:00.000Z'); // MST, UTC-7
+		expect(summer.startsAt).toBe('2027-07-16T01:00:00.000Z'); // MDT, UTC-6
+	});
+
+	it('defaults the Registration Deadline to one hour before the start', async () => {
+		const tournament = await createDraft({ startsAt: '2026-12-17T19:00', registrationDeadline: '' });
+
+		expect(tournament.registrationDeadline).toBe('2026-12-18T01:00:00.000Z'); // 6:00 PM MST
+	});
+
+	it('accepts any Registration Deadline at or before the start', async () => {
+		const dayBefore = await createDraft({
+			startsAt: '2026-12-17T19:00',
+			registrationDeadline: '2026-12-16T12:00'
+		});
+		const atStart = await createDraft({
+			startsAt: '2026-12-17T19:00',
+			registrationDeadline: '2026-12-17T19:00'
+		});
+
+		expect(dayBefore.registrationDeadline).toBe('2026-12-16T19:00:00.000Z'); // noon MST
+		expect(atStart.registrationDeadline).toBe(atStart.startsAt);
+	});
+
+	it('reports every missing required field at once', async () => {
+		const blank = fields({
+			name: '  ',
+			startsAt: '',
+			buyIn: '',
+			startingChips: '',
+			seatLimit: ''
+		});
+
+		const result = await createCardRoom(env.DB).createTournament(blank, now);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				name: 'Enter a name.',
+				startsAt: 'Enter the date and start time.',
+				buyIn: 'Enter the Buy-in.',
+				startingChips: 'Enter the starting chips.',
+				seatLimit: 'Enter the Seat Limit.'
+			}
+		});
+	});
+
+	it('refuses amounts and counts that are not valid', async () => {
+		const result = await createCardRoom(env.DB).createTournament(
+			fields({
+				startsAt: '2026-02-30T19:00',
+				registrationDeadline: '',
+				buyIn: 'sixty',
+				rebuyPrice: '-5',
+				addOnPrice: '20.555',
+				addOnChips: '1.5',
+				startingChips: '0',
+				seatLimit: '12 players'
+			}),
+			now
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				startsAt: 'Enter the date and start time.',
+				buyIn: 'Enter a dollar amount, like 60 or 60.50.',
+				rebuyPrice: 'Enter a dollar amount, like 60 or 60.50.',
+				addOnPrice: 'Enter a dollar amount, like 60 or 60.50.',
+				addOnChips: 'Enter a whole number greater than zero.',
+				startingChips: 'Enter a whole number greater than zero.',
+				seatLimit: 'Enter a whole number greater than zero.'
+			}
+		});
+	});
+
+	it('refuses a Registration Deadline that is not a date and time', async () => {
+		const result = await createCardRoom(env.DB).createTournament(
+			fields({ registrationDeadline: 'tomorrow' }),
+			now
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: { registrationDeadline: 'Enter a date and time, or leave blank for one hour before the start.' }
+		});
+	});
+
+	it('refuses an Add-on price without its chips, and chips without a price', async () => {
+		const room = createCardRoom(env.DB);
+
+		const priceOnly = await room.createTournament(fields({ addOnPrice: '20', addOnChips: '' }), now);
+		const chipsOnly = await room.createTournament(fields({ addOnPrice: '', addOnChips: '10000' }), now);
+
+		expect(priceOnly).toEqual({ ok: false, errors: { addOnChips: 'Enter the Add-on chips too.' } });
+		expect(chipsOnly).toEqual({ ok: false, errors: { addOnPrice: 'Enter the Add-on price too.' } });
+	});
+
+	it('treats blank Rebuy and Add-on fields as not offered', async () => {
+		const tournament = await createDraft({
+			rebuyPrice: '',
+			rebuyPeriod: '',
+			addOnPrice: '',
+			addOnChips: ''
+		});
+
+		expect(tournament).toMatchObject({
+			rebuyPriceCents: null,
+			rebuyPeriod: null,
+			addOnPriceCents: null,
+			addOnChips: null
+		});
+	});
+
+	it('keeps the Admin-only settings', async () => {
+		const tournament = await createDraft({ showRegistrantNames: true, countsTowardLeaderboard: false });
+
+		expect(tournament).toMatchObject({
+			status: 'draft',
+			showRegistrantNames: true,
+			countsTowardLeaderboard: false
+		});
+	});
+
+	it('refuses a Registration Deadline after the start', async () => {
+		const result = await createCardRoom(env.DB).createTournament(
+			fields({ startsAt: '2026-12-17T19:00', registrationDeadline: '2026-12-17T19:30' }),
+			now
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: { registrationDeadline: 'Registration must close at or before the start time.' }
+		});
+	});
+});

@@ -1,0 +1,201 @@
+import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
+
+/** What an Admin enters for a Tournament, as the admin form submits it. */
+export interface TournamentFields {
+	name: string;
+	/** Card Room wall-clock time, "YYYY-MM-DDTHH:mm". */
+	startsAt: string;
+	/** Card Room wall-clock time, or blank for one hour before the start. */
+	registrationDeadline: string;
+	/** Dollars, e.g. "60" or "60.50". */
+	buyIn: string;
+	/** Dollars, or blank when Rebuys aren't offered. */
+	rebuyPrice: string;
+	rebuyPeriod: string;
+	/** Dollars, or blank when no Add-on is offered. */
+	addOnPrice: string;
+	addOnChips: string;
+	startingChips: string;
+	notes: string;
+	seatLimit: string;
+	showRegistrantNames: boolean;
+	countsTowardLeaderboard: boolean;
+}
+
+export type TournamentStatus = 'draft' | 'published' | 'cancelled';
+
+/** A Tournament as the public sees it. Money is in cents; instants are ISO-8601 UTC. */
+export interface PublicTournament {
+	id: number;
+	name: string;
+	status: TournamentStatus;
+	startsAt: string;
+	registrationDeadline: string;
+	buyInCents: number;
+	/** Null when Rebuys aren't offered. */
+	rebuyPriceCents: number | null;
+	rebuyPeriod: string | null;
+	/** Null when no Add-on is offered. */
+	addOnPriceCents: number | null;
+	addOnChips: number | null;
+	startingChips: number;
+	notes: string;
+	seatLimit: number;
+}
+
+/** A Tournament as an Admin sees it, including the settings the public never sees. */
+export interface Tournament extends PublicTournament {
+	showRegistrantNames: boolean;
+	countsTowardLeaderboard: boolean;
+}
+
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+export type CreateTournamentResult =
+	| { ok: true; tournament: Tournament }
+	| { ok: false; errors: FieldErrors };
+
+interface TournamentRow {
+	id: number;
+	name: string;
+	status: TournamentStatus;
+	starts_at: string;
+	registration_deadline: string;
+	buy_in_cents: number;
+	rebuy_price_cents: number | null;
+	rebuy_period: string | null;
+	add_on_price_cents: number | null;
+	add_on_chips: number | null;
+	starting_chips: number;
+	notes: string;
+	seat_limit: number;
+	show_registrant_names: number;
+	counts_toward_leaderboard: number;
+}
+
+const TOURNAMENT_COLUMNS = `id, name, status, starts_at, registration_deadline, buy_in_cents,
+	rebuy_price_cents, rebuy_period, add_on_price_cents, add_on_chips, starting_chips, notes,
+	seat_limit, show_registrant_names, counts_toward_leaderboard`;
+
+function toPublicTournament(row: TournamentRow): PublicTournament {
+	return {
+		id: row.id,
+		name: row.name,
+		status: row.status,
+		startsAt: row.starts_at,
+		registrationDeadline: row.registration_deadline,
+		buyInCents: row.buy_in_cents,
+		rebuyPriceCents: row.rebuy_price_cents,
+		rebuyPeriod: row.rebuy_period,
+		addOnPriceCents: row.add_on_price_cents,
+		addOnChips: row.add_on_chips,
+		startingChips: row.starting_chips,
+		notes: row.notes,
+		seatLimit: row.seat_limit
+	};
+}
+
+function toTournament(row: TournamentRow): Tournament {
+	return {
+		...toPublicTournament(row),
+		showRegistrantNames: row.show_registrant_names === 1,
+		countsTowardLeaderboard: row.counts_toward_leaderboard === 1
+	};
+}
+
+/** The card room's domain operations, over its D1 database. */
+export function createCardRoom(db: D1Database) {
+	return {
+		/** Creates a Draft from what an Admin entered, or reports what's wrong with it. */
+		async createTournament(fields: TournamentFields, now: Date): Promise<CreateTournamentResult> {
+			const parsed = parseTournamentFields(fields);
+			if (!parsed.ok) return parsed;
+			const t = parsed.settings;
+
+			const row = await db
+				.prepare(
+					`INSERT INTO tournaments (
+						name, starts_at, registration_deadline, buy_in_cents, rebuy_price_cents, rebuy_period,
+						add_on_price_cents, add_on_chips, starting_chips, notes, seat_limit,
+						show_registrant_names, counts_toward_leaderboard, created_at
+					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					RETURNING ${TOURNAMENT_COLUMNS}`
+				)
+				.bind(
+					t.name,
+					t.startsAt.toISOString(),
+					t.registrationDeadline.toISOString(),
+					t.buyInCents,
+					t.rebuyPriceCents,
+					t.rebuyPeriod,
+					t.addOnPriceCents,
+					t.addOnChips,
+					t.startingChips,
+					t.notes,
+					t.seatLimit,
+					t.showRegistrantNames ? 1 : 0,
+					t.countsTowardLeaderboard ? 1 : 0,
+					now.toISOString()
+				)
+				.first<TournamentRow>();
+
+			return { ok: true, tournament: toTournament(row!) };
+		},
+
+		/** Publishes a Draft, which puts it on the public schedule. */
+		async publishTournament(id: number, _now: Date): Promise<ActionResult> {
+			const { meta } = await db
+				.prepare(`UPDATE tournaments SET status = 'published' WHERE id = ? AND status = 'draft'`)
+				.bind(id)
+				.run();
+			if (meta.changes === 1) return { ok: true };
+
+			const exists = await db.prepare(`SELECT 1 FROM tournaments WHERE id = ?`).bind(id).first();
+			return { ok: false, error: exists ? 'Only a Draft can be published.' : 'Tournament not found.' };
+		},
+
+		/** Every Tournament, whatever its status, in start order. */
+		async listTournaments(): Promise<Tournament[]> {
+			const { results } = await db
+				.prepare(`SELECT ${TOURNAMENT_COLUMNS} FROM tournaments ORDER BY starts_at, id`)
+				.all<TournamentRow>();
+			return results.map(toTournament);
+		},
+
+		/** A Tournament as an Admin sees it, whatever its status. */
+		async getTournament(id: number): Promise<Tournament | null> {
+			const row = await db
+				.prepare(`SELECT ${TOURNAMENT_COLUMNS} FROM tournaments WHERE id = ?`)
+				.bind(id)
+				.first<TournamentRow>();
+			return row ? toTournament(row) : null;
+		},
+
+		/** Upcoming Published Tournaments, soonest first. */
+		async listSchedule(now: Date): Promise<PublicTournament[]> {
+			const { results } = await db
+				.prepare(
+					`SELECT ${TOURNAMENT_COLUMNS} FROM tournaments
+					WHERE status = 'published' AND starts_at > ?
+					ORDER BY starts_at`
+				)
+				.bind(now.toISOString())
+				.all<TournamentRow>();
+			return results.map(toPublicTournament);
+		},
+
+		/** A Tournament's public page, or null if the public can't see it. */
+		async getPublicTournament(id: number): Promise<PublicTournament | null> {
+			const row = await db
+				.prepare(
+					`SELECT ${TOURNAMENT_COLUMNS} FROM tournaments
+					WHERE id = ? AND status IN ('published', 'cancelled')`
+				)
+				.bind(id)
+				.first<TournamentRow>();
+			return row ? toPublicTournament(row) : null;
+		}
+	};
+}
+
+export type CardRoom = ReturnType<typeof createCardRoom>;

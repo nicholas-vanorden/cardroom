@@ -1,0 +1,58 @@
+<script lang="ts">
+	import { formatCardRoomTime, formatDollars } from '#lib/time.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+</script>
+
+<svelte:head>
+	<title>Tournament schedule · Eureka Card Room</title>
+</svelte:head>
+
+<h1>Tournament schedule</h1>
+
+{#if data.schedule.length === 0}
+	<p>No upcoming tournaments are scheduled. Check back soon.</p>
+{:else}
+	<ul class="schedule">
+		{#each data.schedule as tournament (tournament.id)}
+			<li>
+				<a href="/tournaments/{tournament.id}">
+					<span class="name">{tournament.name}</span>
+					<span class="when">{formatCardRoomTime(tournament.startsAt)}</span>
+					<span class="buy-in">{formatDollars(tournament.buyInCents)} Buy-in</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
+<style>
+	.schedule {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		gap: 0.75rem;
+	}
+	.schedule a {
+		display: grid;
+		gap: 0.15rem;
+		padding: 1rem;
+		border: 1px solid #d4d4d8;
+		border-radius: 0.5rem;
+		background: white;
+		color: inherit;
+		text-decoration: none;
+	}
+	.schedule a:hover {
+		border-color: #14532d;
+	}
+	.name {
+		font-weight: 600;
+		font-size: 1.1rem;
+	}
+	.when,
+	.buy-in {
+		color: #52525b;
+	}
+</style>

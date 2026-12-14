@@ -28,7 +28,7 @@
 	</form>
 {/if}
 
-{#if tournament.status === 'published'}
+{#if tournament.status !== 'draft'}
 	<p><a href="/admin/tournaments/{tournament.id}/results">Post or edit Results</a></p>
 {/if}
 

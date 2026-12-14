@@ -1,21 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import PlayerPicker from '#lib/components/PlayerPicker.svelte';
-	import type { Player, ResultSheetRow } from '#lib/server/cardroom/index.ts';
-	import { formatDollars } from '#lib/money.ts';
+	import type { EntryErrors, Player, ResultSheetRow } from '#lib/server/cardroom/index.ts';
+	import { dollarsInput, formatDollars } from '#lib/money.ts';
 	import { formatCardRoomTime } from '#lib/time.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	let tournament = $derived(data.tournament);
-	let offersRebuys = $derived(tournament.rebuyPriceCents !== null);
-	let offersAddOn = $derived(tournament.addOnPriceCents !== null);
-
-	/** Cents as the dollars an Admin would type: 50050 → "500.50", 30000 → "300". */
-	function dollarsInput(cents: number | null): string {
-		if (cents === null) return '';
-		return (cents / 100).toFixed(cents % 100 === 0 ? 0 : 2);
-	}
 
 	/** One editable row of the results screen. */
 	class Row {
@@ -43,13 +35,17 @@
 	// Rebuilt from the saved sheet whenever it reloads; walk-ins are added on top until saved.
 	let rows = $derived(data.sheet.map((r) => new Row(r.player, r.registered, r.entry)));
 
+	// Columns for what the Tournament offered, or for what saved Entries already recorded.
+	let showRebuys = $derived(tournament.rebuyPriceCents !== null || data.sheet.some((r) => r.entry?.rebuys));
+	let showAddOn = $derived(tournament.addOnPriceCents !== null || data.sheet.some((r) => r.entry?.tookAddOn));
+
 	function addWalkIn(player: Player) {
 		const row = new Row(player, false, null);
 		row.played = true;
 		rows = [...rows, row];
 	}
 
-	const entryError = (playerId: number, field: 'rebuys' | 'tookAddOn' | 'place' | 'payout') =>
+	const entryError = (playerId: number, field: keyof EntryErrors) =>
 		form?.entryErrors?.[playerId]?.[field];
 </script>
 
@@ -81,8 +77,8 @@
 			<tr>
 				<th scope="col">Played</th>
 				<th scope="col">Player</th>
-				{#if offersRebuys}<th scope="col">Rebuys</th>{/if}
-				{#if offersAddOn}<th scope="col">Add-on</th>{/if}
+				{#if showRebuys}<th scope="col">Rebuys</th>{/if}
+				{#if showAddOn}<th scope="col">Add-on</th>{/if}
 				<th scope="col">Place</th>
 				<th scope="col">Payout ($)</th>
 			</tr>
@@ -99,7 +95,7 @@
 						{name}
 						{#if !row.registered}<small>walk-in</small>{/if}
 					</td>
-					{#if offersRebuys}
+					{#if showRebuys}
 						<td>
 							<input
 								name="rebuys.{id}"
@@ -113,7 +109,7 @@
 							{#if entryError(id, 'rebuys')}<span class="error">{entryError(id, 'rebuys')}</span>{/if}
 						</td>
 					{/if}
-					{#if offersAddOn}
+					{#if showAddOn}
 						<td>
 							<input
 								type="checkbox"
@@ -173,11 +169,11 @@
 		<table class="totals">
 			<tbody>
 				<tr><th scope="row">Entries</th><td>{t.entries}</td><td>{formatDollars(t.entriesCents)}</td></tr>
-				{#if offersRebuys}
+				{#if showRebuys}
 					<tr><th scope="row">Rebuys</th><td>{t.rebuys}</td><td>{formatDollars(t.rebuysCents)}</td></tr>
 				{/if}
 				<tr><th scope="row">Buy-ins (Entries + Rebuys)</th><td>{t.buyIns}</td><td>{formatDollars(t.buyInsCents)}</td></tr>
-				{#if offersAddOn}
+				{#if showAddOn}
 					<tr><th scope="row">Add-ons</th><td>{t.addOns}</td><td>{formatDollars(t.addOnsCents)}</td></tr>
 				{/if}
 				<tr><th scope="row">Prize Pool</th><td></td><td>{formatDollars(t.prizePoolCents)}</td></tr>

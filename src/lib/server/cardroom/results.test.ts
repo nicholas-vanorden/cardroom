@@ -228,24 +228,6 @@ describe('refusing Results that break the rules', () => {
 		});
 	});
 
-	it('refuses Rebuys and Add-ons when the Tournament offered none', async () => {
-		const room = createCardRoom(env.DB);
-		const tournament = await createPublished({ rebuyPrice: '', rebuyPeriod: '', addOnPrice: '', addOnChips: '' });
-		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
-
-		const saved = await room.saveResults(tournament.id, [entry(ada, { rebuys: '1', tookAddOn: true })], afterPlay);
-
-		expect(saved).toMatchObject({
-			ok: false,
-			entryErrors: {
-				[ada]: {
-					rebuys: 'This Tournament had no Rebuys.',
-					tookAddOn: 'This Tournament had no Add-on.'
-				}
-			}
-		});
-	});
-
 	it('refuses a second Entry for the same Player: a Player has at most one Entry per Tournament', async () => {
 		const { room, tournament, ada } = await setUp();
 
@@ -272,7 +254,7 @@ describe('refusing Results that break the rules', () => {
 
 		const saved = await room.saveResults(draft.tournament.id, [entry(walkIn.player.id)], afterPlay);
 
-		expect(saved).toEqual({ ok: false, error: 'Only a Published Tournament can have Results.', entryErrors: {} });
+		expect(saved).toEqual({ ok: false, error: 'A Draft has not been played, so it cannot have Results.', entryErrors: {} });
 		expect(await room.getResults(draft.tournament.id)).toBeNull();
 	});
 });

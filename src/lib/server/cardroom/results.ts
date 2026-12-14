@@ -1,6 +1,5 @@
-import { toPlayer, type PlayerRow } from './players.ts';
-import type { Player } from './registrations.ts';
-import { parseDollars } from './tournament-fields.ts';
+import { toPlayer, type Player, type PlayerRow } from './players.ts';
+import { parseCount, parseDollars } from './tournament-fields.ts';
 
 /** What an Admin enters for one Entry on the results screen, as the form submits it. */
 export interface EntryFields {
@@ -85,46 +84,37 @@ const FIX_ENTRIES = 'Please fix the highlighted Entries.';
 
 const WHOLE_NUMBER = /^\d+$/;
 
-/** What the Tournament offered, which limits what its Entries can record. */
-interface Offers {
-	rebuys: boolean;
-	addOn: boolean;
-}
-
 /** Validates one Entry as the Admin entered it. */
-function parseEntry(
-	fields: EntryFields,
-	offers: Offers
-): { ok: true; entry: EntrySettings } | { ok: false; errors: EntryErrors } {
+function parseEntry(fields: EntryFields): { ok: true; entry: EntrySettings } | { ok: false; errors: EntryErrors } {
 	const errors: EntryErrors = {};
 
 	const rebuysText = fields.rebuys.trim();
 	const rebuys = rebuysText === '' ? 0 : WHOLE_NUMBER.test(rebuysText) ? Number(rebuysText) : null;
 	if (rebuys === null) errors.rebuys = 'Enter a whole number, 0 or more.';
-	else if (rebuys > 0 && !offers.rebuys) errors.rebuys = 'This Tournament had no Rebuys.';
-	if (fields.tookAddOn && !offers.addOn) errors.tookAddOn = 'This Tournament had no Add-on.';
 
-	const placeText = fields.place.trim();
-	let place: number | null = null;
-	if (placeText !== '') {
-		if (WHOLE_NUMBER.test(placeText) && Number(placeText) > 0) place = Number(placeText);
-		else errors.place = 'Enter a whole number greater than zero.';
-	}
+	const place = parseCount(fields.place);
+	if (place.error) errors.place = place.error;
 	const payout = parseDollars(fields.payout);
 	if (payout.error) errors.payout = payout.error;
 
 	// Both are set for an Entry that cashed, and neither for one that didn't.
-	if (place !== null && payout.value === null && !errors.payout) {
+	if (place.value !== null && payout.value === null && !errors.payout) {
 		errors.payout = 'Enter the Payout for this place, or clear the place.';
 	}
-	if (placeText === '' && payout.value !== null) {
+	if (fields.place.trim() === '' && payout.value !== null) {
 		errors.place = 'Enter the place for this Payout, or clear the Payout.';
 	}
 
 	if (Object.keys(errors).length > 0) return { ok: false, errors };
 	return {
 		ok: true,
-		entry: { playerId: fields.playerId, rebuys: rebuys!, tookAddOn: fields.tookAddOn, place, payoutCents: payout.value }
+		entry: {
+			playerId: fields.playerId,
+			rebuys: rebuys!,
+			tookAddOn: fields.tookAddOn,
+			place: place.value,
+			payoutCents: payout.value
+		}
 	};
 }
 
@@ -137,7 +127,7 @@ function ordinal(place: number): string {
 }
 
 /** A finishing place as it's shown: "2nd", or "T-2nd" when it's shared. */
-export function placeLabel(place: number, tied: boolean): string {
+function placeLabel(place: number, tied: boolean): string {
 	return `${tied ? 'T-' : ''}${ordinal(place)}`;
 }
 
@@ -211,11 +201,11 @@ export function resultOperations(db: D1Database) {
 			const refuse = (error: string): SaveResultsResult => ({ ok: false, error, entryErrors: {} });
 
 			const tournament = await db
-				.prepare(`SELECT status, rebuy_price_cents, add_on_price_cents FROM tournaments WHERE id = ?`)
+				.prepare(`SELECT status FROM tournaments WHERE id = ?`)
 				.bind(tournamentId)
-				.first<{ status: string; rebuy_price_cents: number | null; add_on_price_cents: number | null }>();
+				.first<{ status: string }>();
 			if (!tournament) return refuse('Tournament not found.');
-			if (tournament.status !== 'published') return refuse('Only a Published Tournament can have Results.');
+			if (tournament.status === 'draft') return refuse('A Draft has not been played, so it cannot have Results.');
 
 			const playerIds = fields.map((f) => f.playerId);
 			const { results: players } = await db
@@ -226,11 +216,10 @@ export function resultOperations(db: D1Database) {
 			const repeated = players.find((p) => playerIds.indexOf(p.id) !== playerIds.lastIndexOf(p.id));
 			if (repeated) return refuse(`${repeated.first_name} ${repeated.last_name} has more than one Entry.`);
 
-			const offers = { rebuys: tournament.rebuy_price_cents !== null, addOn: tournament.add_on_price_cents !== null };
 			const entries: EntrySettings[] = [];
 			const entryErrors: Record<number, EntryErrors> = {};
 			for (const f of fields) {
-				const parsed = parseEntry(f, offers);
+				const parsed = parseEntry(f);
 				if (parsed.ok) entries.push(parsed.entry);
 				else entryErrors[f.playerId] = parsed.errors;
 			}

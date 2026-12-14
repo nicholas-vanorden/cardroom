@@ -1,4 +1,15 @@
-import { EMAIL, type Player } from './registrations.ts';
+/** Loose on purpose: something@something.something, with no spaces. */
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** A person known to the Card Room. Has no account (ADR 0003). */
+export interface Player {
+	id: number;
+	firstName: string;
+	lastName: string;
+	/** Trimmed and lowercased. Null for some Players an Admin adds. */
+	email: string | null;
+	phone: string | null;
+}
 
 /** What an Admin enters to add a Player who isn't known yet, such as a walk-in. */
 export interface NewPlayerFields {

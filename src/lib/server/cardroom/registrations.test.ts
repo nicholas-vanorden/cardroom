@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { createCardRoom, type TournamentFields } from './index.ts';
-import type { RegistrationFields } from './registrations.ts';
+import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the default Registration Deadline. */

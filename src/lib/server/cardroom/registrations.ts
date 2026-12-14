@@ -7,13 +7,16 @@ export interface RegistrationFields {
 	phone: string;
 }
 
+/** The status of a Registration that isn't cancelled: it holds a seat, or is on the Waitlist. */
+export type RegistrationStatus = 'confirmed' | 'waitlisted';
+
 export type RegisterResult =
 	| { outcome: 'confirmed' }
 	| { outcome: 'waitlisted'; waitlistPosition: number }
 	/** The email already has an active Registration; nothing new was created. */
 	| {
 			outcome: 'already registered';
-			status: 'confirmed' | 'waitlisted';
+			status: RegistrationStatus;
 			/** Null when confirmed. */
 			waitlistPosition: number | null;
 	  }
@@ -47,6 +50,10 @@ function parseRegistrationFields(
 /** A Registration's confirmation email is queued again at most this often. */
 const CONFIRMATION_RESEND_INTERVAL_MS = 10 * 60 * 1000;
 
+/** SQL: the number of confirmed Registrations in Tournament `t`. */
+const CONFIRMED_COUNT = `(SELECT COUNT(*) FROM registrations
+	WHERE tournament_id = t.id AND status = 'confirmed')`;
+
 /** SQL: online Registration is open for Tournament `t` at the instant bound to `?`. */
 const REGISTRATION_OPEN = `t.status = 'published' AND ? < t.registration_deadline`;
 
@@ -71,7 +78,7 @@ export interface Player {
 /** A Registration that isn't cancelled, as an Admin sees it. */
 export interface Registration {
 	id: number;
-	status: 'confirmed' | 'waitlisted';
+	status: RegistrationStatus;
 	/** ISO-8601 UTC. Sets the Waitlist order. */
 	createdAt: string;
 	player: Player;
@@ -79,7 +86,7 @@ export interface Registration {
 
 interface RegistrationRow {
 	id: number;
-	status: 'confirmed' | 'waitlisted';
+	status: RegistrationStatus;
 	created_at: string;
 	player_id: number;
 	first_name: string;
@@ -179,9 +186,7 @@ export function registrationOperations(db: D1Database) {
 							tournament_id, player_id, status, source, cancel_token, created_at, confirmation_queued_at
 						)
 						SELECT t.id, p.id,
-							CASE WHEN (SELECT COUNT(*) FROM registrations
-									WHERE tournament_id = t.id AND status = 'confirmed') < t.seat_limit
-								THEN 'confirmed' ELSE 'waitlisted' END,
+							CASE WHEN ${CONFIRMED_COUNT} < t.seat_limit THEN 'confirmed' ELSE 'waitlisted' END,
 							'online', ?, ?, ?
 						FROM tournaments t, players p
 						WHERE t.id = ? AND ${REGISTRATION_OPEN} AND p.email = ?
@@ -205,7 +210,7 @@ export function registrationOperations(db: D1Database) {
 						AND r.player_id = (SELECT id FROM players WHERE email = ?)`
 				)
 				.bind(cancelToken, tournamentId, email)
-				.first<{ status: 'confirmed' | 'waitlisted'; is_new: number; waitlist_position: number | null }>();
+				.first<{ status: RegistrationStatus; is_new: number; waitlist_position: number | null }>();
 			// Registration closed between the check above and the write.
 			if (!standing) return { outcome: 'closed' };
 			if (!standing.is_new) {
@@ -250,7 +255,7 @@ export function registrationOperations(db: D1Database) {
 			const row = await db
 				.prepare(
 					`SELECT t.seat_limit,
-						(SELECT COUNT(*) FROM registrations WHERE tournament_id = t.id AND status = 'confirmed') AS registered,
+						${CONFIRMED_COUNT} AS registered,
 						(SELECT COUNT(*) FROM registrations WHERE tournament_id = t.id AND status = 'waitlisted') AS waitlisted
 					FROM tournaments t WHERE t.id = ?`
 				)

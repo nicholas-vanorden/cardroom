@@ -33,8 +33,9 @@ CREATE UNIQUE INDEX registrations_one_active_per_player
 
 CREATE INDEX registrations_tournament_status ON registrations (tournament_id, status, created_at);
 
--- Email waiting to be sent (ADR 0004). Domain changes write here in the same database write, and
--- a scheduled sender delivers unsent rows oldest first. data is JSON for the template.
+-- Email waiting to be sent (spec #3). Domain changes write here in the same database write, and
+-- a scheduled sender delivers unsent rows oldest first through Resend (ADR 0004).
+-- data is JSON for the template.
 CREATE TABLE outbox_emails (
 	id INTEGER PRIMARY KEY,
 	recipient TEXT NOT NULL,

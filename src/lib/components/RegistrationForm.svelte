@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { RegistrationErrors, RegistrationFields } from '#lib/server/cardroom/registrations.ts';
+	import type { RegistrationErrors, RegistrationFields } from '#lib/server/cardroom/index.ts';
 
 	let {
 		values,

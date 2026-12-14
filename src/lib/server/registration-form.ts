@@ -1,4 +1,4 @@
-import type { RegistrationFields } from './cardroom/registrations.ts';
+import type { RegistrationFields } from './cardroom/index.ts';
 
 /** Reads the public registration form. */
 export function readRegistrationForm(form: FormData): RegistrationFields {

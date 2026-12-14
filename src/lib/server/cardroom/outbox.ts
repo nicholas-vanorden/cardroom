@@ -1,6 +1,8 @@
+import type { RegistrationStatus } from './registrations.ts';
+
 /**
- * The email outbox (ADR 0004). Domain operations queue email here in the same database write
- * as the change that caused it; a scheduled sender delivers it later.
+ * The email outbox (spec #3). Domain operations queue email here in the same database write
+ * as the change that caused it; a scheduled sender delivers it later through Resend (ADR 0004).
  */
 
 /** What a confirmation email needs: confirmed, or waitlisted with position, plus the cancel link. */
@@ -11,7 +13,7 @@ export interface ConfirmationEmailData {
 	startsAt: string;
 	firstName: string;
 	lastName: string;
-	status: 'confirmed' | 'waitlisted';
+	status: RegistrationStatus;
 	/** Null when confirmed. */
 	waitlistPosition: number | null;
 	/** The cancel link's path, e.g. "/cancel/<token>". The sender prefixes the site's base URL. */

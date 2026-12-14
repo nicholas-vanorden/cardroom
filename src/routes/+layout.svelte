@@ -13,6 +13,7 @@
 	<a class="brand" href="/">Eureka Card Room</a>
 	<nav>
 		<a href="/">Schedule</a>
+		<a href="/weekly-tournaments">Weekly Tournaments</a>
 	</nav>
 </header>
 

@@ -1,6 +1,9 @@
 import { outboxOperations } from './outbox.ts';
 import { registrationOperations } from './registrations.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
+import { weeklyTournaments } from './weekly-tournaments.ts';
+
+export type * from './weekly-tournaments.ts';
 
 export type { OutboxEmail } from './outbox.ts';
 export type {
@@ -118,6 +121,8 @@ function toTournament(row: TournamentRow): Tournament {
 /** The card room's domain operations, over its D1 database. */
 export function createCardRoom(db: D1Database) {
 	return {
+		...weeklyTournaments(db),
+
 		/** Creates a Draft from what an Admin entered, or reports what's wrong with it. */
 		async createTournament(fields: TournamentFields, now: Date): Promise<CreateTournamentResult> {
 			const parsed = parseTournamentFields(fields);

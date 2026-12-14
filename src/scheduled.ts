@@ -8,7 +8,7 @@ const DEFAULT_DAILY_CAP = 100;
  * Sends per run. The Workers free plan allows 50 outbound requests per invocation, and each
  * send is one.
  */
-const MAX_ATTEMPTS_PER_RUN = 40;
+const MAX_SENDS_PER_RUN = 40;
 
 /** The daily cap from configuration, or the default if it's blank or not a whole number. */
 function dailyCap(configured: string | undefined): number {
@@ -34,7 +34,7 @@ export async function scheduled(controller: ScheduledController, env: Env): Prom
 		send: resendSender({ apiKey, from }),
 		now: new Date(controller.scheduledTime),
 		dailyCap: dailyCap(env.EMAIL_DAILY_CAP),
-		maxAttempts: MAX_ATTEMPTS_PER_RUN,
+		maxSendsPerRun: MAX_SENDS_PER_RUN,
 		siteUrl
 	});
 	if (result.sent > 0 || result.failed > 0) {

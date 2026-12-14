@@ -13,12 +13,11 @@ ACCESS_TEAM_DOMAIN=
 ACCESS_AUDIENCE=
 
 # Email to Players, sent through Resend (ADR 0004) by the Worker's Cron Trigger every 5 minutes.
-# Without an API key or a site URL, nothing is sent and the email waits in the outbox.
+# Without an API key, or without SITE_URL, nothing is sent and email waits in the outbox.
 RESEND_API_KEY=
-# Resend's test sender delivers only to the Resend account owner's own address. Once the domain
-# is verified in Resend, use an address on it, e.g. "Card Room <tournaments@example.com>".
-EMAIL_FROM=Card Room <onboarding@resend.dev>
-# The most emails sent per UTC day. Resend's free plan allows 100.
-EMAIL_DAILY_CAP=100
-# The site's public base URL, used to build the links in emails (cancel links, Tournament pages).
-SITE_URL=http://localhost:5173
+# The other email settings are not secrets. .dev.vars only supplies secrets, so they are read
+# from .env instead (see .env.example), and when deploying, from the environment:
+#   EMAIL_FROM       the "from" address; defaults to Resend's test sender, which delivers only
+#                    to the Resend account owner's own address
+#   EMAIL_DAILY_CAP  the most emails sent per UTC day; defaults to 100, Resend's free daily limit
+#   SITE_URL         the site's public base URL, for cancel links and other links in emails

@@ -102,7 +102,7 @@ export interface DeliverOutboxOptions {
 	 * The most sends to try in this run, whether they succeed or fail. Each one is a request
 	 * to the email service, and a Worker may make only so many per invocation.
 	 */
-	maxAttempts: number;
+	maxSendsPerRun: number;
 	/** The site's public base URL, e.g. "https://example.com", for links in the emails. */
 	siteUrl: string;
 }
@@ -125,8 +125,18 @@ interface OutboxRow {
 /** The outbox operations of the card room domain module. */
 export function outboxOperations(db: D1Database) {
 	return {
-		/** Sends unsent email, oldest first, through `send`. */
-		async deliverOutbox({ send, now, dailyCap, maxAttempts, siteUrl }: DeliverOutboxOptions): Promise<DeliverOutboxResult> {
+		/**
+		 * Sends unsent email through `send`, oldest first, but email never tried before goes ahead
+		 * of email that failed, so email that keeps failing can't hold back the rest.
+		 * Stops at the daily cap; failures are recorded and retried on a later run.
+		 */
+		async deliverOutbox({
+			send,
+			now,
+			dailyCap,
+			maxSendsPerRun,
+			siteUrl
+		}: DeliverOutboxOptions): Promise<DeliverOutboxResult> {
 			const at = now.toISOString();
 			const dayStart = `${at.slice(0, 10)}T00:00:00.000Z`;
 			const sentToday = await db
@@ -136,13 +146,17 @@ export function outboxOperations(db: D1Database) {
 			const allowance = Math.max(0, dailyCap - sentToday!.n);
 			if (allowance === 0) return { sent: 0, failed: 0 };
 
+			// Rows are parsed one at a time, so one that can't be rendered fails alone.
 			const { results } = await db
-				.prepare(`SELECT id, recipient, kind, data FROM outbox_emails WHERE sent_at IS NULL ORDER BY id`)
+				.prepare(
+					`SELECT id, recipient, kind, data FROM outbox_emails
+					WHERE sent_at IS NULL ORDER BY attempts > 0, id`
+				)
 				.all<Pick<OutboxRow, 'id' | 'recipient' | 'kind' | 'data'>>();
 			let sent = 0;
 			let failed = 0;
 			for (const row of results) {
-				if (sent === allowance || sent + failed === maxAttempts) break;
+				if (sent === allowance || sent + failed === maxSendsPerRun) break;
 				try {
 					const content = { kind: row.kind, data: JSON.parse(row.data) } as EmailContent;
 					await send({

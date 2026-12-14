@@ -67,8 +67,8 @@ function recordingSender(fail: (email: OutgoingEmail) => string | null = () => n
 	return { send, sent, recipients: () => sent.map((e) => e.to) };
 }
 
-function deliver(send: EmailSender, now: Date, dailyCap = 100, maxAttempts = 40) {
-	return createCardRoom(env.DB).deliverOutbox({ send, now, dailyCap, maxAttempts, siteUrl: SITE_URL });
+function deliver(send: EmailSender, now: Date, dailyCap = 100, maxSendsPerRun = 40) {
+	return createCardRoom(env.DB).deliverOutbox({ send, now, dailyCap, maxSendsPerRun, siteUrl: SITE_URL });
 }
 
 describe('delivering the outbox', () => {
@@ -160,6 +160,18 @@ describe('a failed send', () => {
 });
 
 describe('one run', () => {
+	it('tries email that has never been tried before retrying failed email', async () => {
+		await queueConfirmations('bounce@example.com', 'later@example.com');
+		const bouncing = recordingSender((email) => (email.to === 'bounce@example.com' ? 'rejected' : null));
+		await deliver(bouncing.send, new Date('2026-12-10T18:05:00Z'), 100, 1);
+
+		const sender = recordingSender();
+		await deliver(sender.send, new Date('2026-12-10T18:10:00Z'), 100, 1);
+
+		expect(bouncing.recipients()).toEqual([]);
+		expect(sender.recipients()).toEqual(['later@example.com']);
+	});
+
 	it('makes at most the given number of attempts, sent or failed, leaving the rest for later', async () => {
 		await queueConfirmations('a@example.com', 'b@example.com', 'c@example.com', 'd@example.com');
 		const sender = recordingSender((email) => (email.to === 'a@example.com' ? 'rejected' : null));

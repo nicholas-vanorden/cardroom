@@ -1,4 +1,3 @@
-export { renderEmail, type RenderedEmail } from './emails.ts';
 import { outboxOperations } from './outbox.ts';
 import { playerOperations } from './players.ts';
 import { registrationOperations } from './registrations.ts';
@@ -17,6 +16,8 @@ export type {
 	TournamentResult
 } from './results.ts';
 export type * from './weekly-tournaments.ts';
+
+export { renderEmail, type RenderedEmail } from './emails.ts';
 
 export type {
 	DeliverOutboxOptions,

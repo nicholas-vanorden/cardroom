@@ -5,12 +5,21 @@ import { resultOperations } from './results.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
 
-export type * from './players.ts';
-export type * from './results.ts';
+export type { AddPlayerResult, NewPlayerErrors, NewPlayerFields } from './players.ts';
+export type {
+	Entry,
+	EntryErrors,
+	EntryFields,
+	ResultSheetRow,
+	ResultTotals,
+	SaveResultsResult,
+	TournamentResult
+} from './results.ts';
 export type * from './weekly-tournaments.ts';
 
 export type { OutboxEmail } from './outbox.ts';
 export type {
+	Player,
 	RegisterResult,
 	Registration,
 	RegistrationErrors,

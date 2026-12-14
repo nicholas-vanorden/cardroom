@@ -5,13 +5,20 @@
 </script>
 
 <div class="admin-bar">
-	<a href="/admin">Admin: Tournaments</a>
+	<nav>
+		<a href="/admin">Admin: Tournaments</a>
+		<a href="/admin/weekly">Weekly</a>
+	</nav>
 	<span>Signed in as {data.adminEmail}</span>
 </div>
 
 {@render children()}
 
 <style>
+	.admin-bar nav {
+		display: flex;
+		gap: 1rem;
+	}
 	.admin-bar {
 		display: flex;
 		justify-content: space-between;

@@ -17,6 +17,7 @@ Website for a single poker card room in Eureka, Montana. It publishes the tourna
 - **Registration list.** By default the public sees only counts. For each tournament, an admin can choose to show the names of confirmed and waitlisted players.
 - **Results.** For each played tournament: the finishing place, name, and payout of every player who cashed, plus the prize pool. Tied places, including chops, show as "T-2nd".
 - **Leaderboard.** Players ranked by total payouts, with number of cashes and best finish. It shows all time by default, with a selector for a single year.
+- **Weekly Tournaments.** Recurring games held on the same day and time every week, listed Sunday first with each one's note and a "call or text to reserve a seat" line. There's no online registration for them.
 
 ### For admins (`/admin`)
 
@@ -25,6 +26,7 @@ Website for a single poker card room in Eureka, Montana. It publishes the tourna
 - Post and edit results. The results screen starts from the confirmed registrations; the admin ticks off who showed up, adds walk-ins, and records each player's rebuy count and whether they took the add-on, plus a place and payout for those who cashed.
 - Merge duplicate player records.
 - Choose per tournament whether it counts toward the leaderboard.
+- Add, edit, and delete Weekly Tournaments (name, day of the week, start time, and an optional note) under `/admin/weekly`.
 
 Buy-in, rebuy, and add-on totals are visible to admins only.
 
@@ -59,6 +61,7 @@ npm run check   # typecheck
 - **Database.** Migrations live in `migrations/`. During `npm run dev` the app applies any pending ones to its local database on the first request. Local data is kept in `.cloudflare/state/`; delete that folder to start over. `npm run preview` doesn't apply migrations, so run `npm run dev` once first. See ADR 0005.
 - **Admin sign-in.** Locally, `/admin` is open and you're signed in as `admin@localhost`. When deployed, admin requests are refused until Cloudflare Access verification is added (issue #6).
 - **Configuration.** The Worker and its bindings are defined in `cloudflare.config.ts`. Secrets go in `.dev.vars` locally; `.dev.vars.example` lists them. Without one, local development uses Turnstile's always-passing test keys.
+- **Weekly Tournament contact.** The public Weekly Tournaments page says "Call or text <name> at <number> to reserve a seat", using the Worker vars `WEEKLY_CONTACT_NAME` and `WEEKLY_CONTACT_NUMBER`. `cloudflare.config.ts` reads them from the environment when it's evaluated, including from `.env` files: copy `.env.example` to `.env` locally, and set them in the environment you deploy from. If either is blank, the line is left off.
 
 ## Project docs
 

@@ -28,8 +28,12 @@ _Avoid_: Event, game, session
 The price a **Player** pays, in person at the **Card Room**, to enter a **Tournament**.
 _Avoid_: Entry fee
 
+**Dealer Appreciation**:
+An optional extra amount (often $20) a **Player** can pay along with the **Buy-in** in exchange for extra starting chips. It goes to the dealers, not the **Prize Pool**, and isn't offered with a **Rebuy**.
+_Avoid_: Dealer add-on, tip, toke
+
 **Rebuy**:
-An additional purchase of chips by a **Player** who is already in a **Tournament**, allowed only during that Tournament's **Rebuy Period**.
+An additional purchase of a fixed amount of chips at a fixed price by a **Player** who is already in a **Tournament**, allowed only during that Tournament's **Rebuy Period**. Its chip amount is set separately from the starting chips, because the starting chips may include **Dealer Appreciation** chips.
 _Avoid_: Re-entry, top-up
 
 **Rebuy Period**:

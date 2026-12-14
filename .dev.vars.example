@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+
+# Cloudflare Turnstile secret for the registration form. This is Turnstile's test secret,
+# which accepts every token. If unset, local development uses it anyway.
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

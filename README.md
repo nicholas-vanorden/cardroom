@@ -58,7 +58,7 @@ npm run check   # typecheck
 
 - **Database.** Migrations live in `migrations/`. During `npm run dev` the app applies any pending ones to its local database on the first request. Local data is kept in `.cloudflare/state/`; delete that folder to start over. `npm run preview` doesn't apply migrations, so run `npm run dev` once first. See ADR 0005.
 - **Admin sign-in.** Locally, `/admin` is open and you're signed in as `admin@localhost`. When deployed, admin requests are refused until Cloudflare Access verification is added (issue #6).
-- **Configuration.** The Worker and its D1 binding are defined in `cloudflare.config.ts`.
+- **Configuration.** The Worker and its bindings are defined in `cloudflare.config.ts`. Secrets go in `.dev.vars` locally; `.dev.vars.example` lists them. Without one, local development uses Turnstile's always-passing test keys.
 
 ## Project docs
 

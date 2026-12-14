@@ -1,8 +1,9 @@
 import { dev } from '$app/env';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { env } from 'cloudflare:workers';
+import { createAccessVerifier, type AccessVerifier } from '#lib/server/access.ts';
 
-/** Stands in for the Cloudflare Access identity when running locally. */
+/** Stands in for the Cloudflare Access identity under `vite dev`, and nowhere else. */
 const DEVELOPMENT_ADMIN_EMAIL = 'admin@localhost';
 
 function isUnderAdmin(path: string): boolean {
@@ -22,12 +23,21 @@ function isAdminRequest(routeId: string | null, pathname: string): boolean {
 	}
 }
 
+let accessVerifier: AccessVerifier | undefined;
+
 /**
- * Every admin request needs an Admin identity (ADR 0002). Locally that is the development
- * identity. Deployed, nothing is accepted until Cloudflare Access verification is added (#6).
+ * Every admin request needs an Admin identity (ADR 0002). Under `vite dev` that is the development
+ * identity. Built (deployed, or `vite preview`), it is the email in the Cloudflare Access token,
+ * and nothing at all if Access isn't configured.
  */
-function adminIdentity(): string | null {
-	return dev ? DEVELOPMENT_ADMIN_EMAIL : null;
+async function adminIdentity(request: Request): Promise<string | null> {
+	if (dev) return DEVELOPMENT_ADMIN_EMAIL;
+	accessVerifier ??= createAccessVerifier({
+		teamDomain: env.ACCESS_TEAM_DOMAIN ?? '',
+		audience: env.ACCESS_AUDIENCE ?? '',
+		fetch: (input, init) => fetch(input, init)
+	});
+	return accessVerifier.verify(request.headers.get('Cf-Access-Jwt-Assertion'), new Date());
 }
 
 let localMigrations: Promise<void> | undefined;
@@ -47,7 +57,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (dev) await migrateLocalDatabase();
 
 	if (isAdminRequest(event.route.id, event.url.pathname)) {
-		const adminEmail = adminIdentity();
+		const adminEmail = await adminIdentity(event.request);
 		if (!adminEmail) return new Response('Forbidden', { status: 403 });
 		event.locals.adminEmail = adminEmail;
 	}

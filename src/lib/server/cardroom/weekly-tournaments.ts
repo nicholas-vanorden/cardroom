@@ -88,6 +88,13 @@ function parseWeeklyTournamentFields(
 
 /** Weekly Tournament operations, over the card room's D1 database. */
 export function weeklyTournaments(db: D1Database) {
+	async function listInWeekOrder(): Promise<WeeklyTournament[]> {
+		const { results } = await db
+			.prepare(`SELECT ${COLUMNS} FROM weekly_tournaments ${WEEK_ORDER}`)
+			.all<WeeklyTournamentRow>();
+		return results.map(toWeeklyTournament);
+	}
+
 	return {
 		/** Adds a Weekly Tournament from what an Admin entered, or reports what's wrong with it. */
 		async addWeeklyTournament(fields: WeeklyTournamentFields): Promise<SaveWeeklyTournamentResult> {
@@ -141,19 +148,12 @@ export function weeklyTournaments(db: D1Database) {
 		},
 
 		/** Every Weekly Tournament, as an Admin sees them, in day-of-week order. */
-		async listWeeklyTournaments(): Promise<WeeklyTournament[]> {
-			const { results } = await db
-				.prepare(`SELECT ${COLUMNS} FROM weekly_tournaments ${WEEK_ORDER}`)
-				.all<WeeklyTournamentRow>();
-			return results.map(toWeeklyTournament);
-		},
+		listWeeklyTournaments: listInWeekOrder,
 
-		/** The Weekly Tournaments on the public page, in day-of-week order. */
-		async listPublicWeeklyTournaments(): Promise<WeeklyTournament[]> {
-			const { results } = await db
-				.prepare(`SELECT ${COLUMNS} FROM weekly_tournaments ${WEEK_ORDER}`)
-				.all<WeeklyTournamentRow>();
-			return results.map(toWeeklyTournament);
-		}
+		/**
+		 * The Weekly Tournaments on the public page, in day-of-week order. For now that's all of
+		 * them; Retired ones will be left off once retiring exists.
+		 */
+		listPublicWeeklyTournaments: listInWeekOrder
 	};
 }

@@ -99,3 +99,29 @@ _Avoid_: Queue, standby, alternate list
 **Registration Deadline**:
 The moment, set per **Tournament** by an **Admin**, after which online **Registration** closes.
 _Avoid_: Cutoff, close time
+
+### Weekly play
+
+**Weekly Tournament**:
+A recurring poker event held on the same day of the week at the same time, such as "Sunday at noon". It has no online **Registration**, no tracked **Buy-in** and no **Prize Pool**, and it is not a **Tournament**.
+_Avoid_: Weekly game, league night, recurring tournament
+
+**Retired**:
+A **Weekly Tournament** that is no longer held. It is gone from the public page and takes no new **Weekly Results**, but its past Weekly Results still count in their **Series**.
+_Avoid_: Deleted, inactive, archived
+
+**Weekly Result**:
+The posted outcome of one **Weekly Tournament** on one date: every **Player** who played, and the finishing place of each who cashed. Each Weekly Result belongs to the **Series** that was current when it was first posted.
+_Avoid_: Weekly entry, session, game night
+
+**Series**:
+A run of **Weekly Results** whose **Points** add up to one **Series Leaderboard**. Only one Series is current at a time. An **Admin** ends it when they choose, and the next Weekly Result posted starts a new one.
+_Avoid_: Season, league
+
+**Points**:
+What a **Player** earns for playing in a **Weekly Tournament**: one for taking part, plus a bonus for a top finishing place.
+_Avoid_: Score, credits
+
+**Series Leaderboard**:
+The public ranking of **Players** in one **Series** by their total **Points**. It is separate from the payout **Leaderboard**.
+_Avoid_: Standings, points table, weekly leaderboard

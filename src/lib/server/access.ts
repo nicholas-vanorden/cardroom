@@ -57,7 +57,8 @@ function decodeJsonObject(text: string): Record<string, unknown> {
 interface Jwt {
 	header: JwtHeader;
 	claims: JwtClaims;
-	signed: Uint8Array<ArrayBuffer>;
+	/** The bytes the signature covers: the encoded header and claims. */
+	signingInput: Uint8Array<ArrayBuffer>;
 	signature: Uint8Array<ArrayBuffer>;
 }
 
@@ -70,7 +71,7 @@ function parseJwt(token: string): Jwt | null {
 		return {
 			header: decodeJsonObject(encodedHeader),
 			claims: decodeJsonObject(encodedClaims),
-			signed: new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`),
+			signingInput: new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`),
 			signature: decodeBase64url(encodedSignature)
 		};
 	} catch {
@@ -78,10 +79,14 @@ function parseJwt(token: string): Jwt | null {
 	}
 }
 
+function isPublicKey(value: unknown): value is PublicKey {
+	return typeof value === 'object' && value !== null && typeof (value as PublicKey).kid === 'string';
+}
+
 async function hasValidSignature(jwt: Jwt, jwk: PublicKey): Promise<boolean> {
 	try {
 		const key = await crypto.subtle.importKey('jwk', jwk, RS256, false, ['verify']);
-		return await crypto.subtle.verify(RS256, key, jwt.signature, jwt.signed);
+		return await crypto.subtle.verify(RS256, key, jwt.signature, jwt.signingInput);
 	} catch {
 		return false; // not a usable RSA public key
 	}
@@ -124,7 +129,7 @@ export function createAccessVerifier({ teamDomain, audience, fetch }: AccessVeri
 			const response = await fetch(certsUrl);
 			if (!response.ok) return;
 			const body: { keys?: unknown } = await response.json();
-			if (Array.isArray(body.keys)) cached = { keys: body.keys, fetchedAt: now };
+			if (Array.isArray(body.keys)) cached = { keys: body.keys.filter(isPublicKey), fetchedAt: now };
 		} catch {
 			// Access unreachable: no keys until a later attempt succeeds.
 		} finally {
@@ -135,13 +140,13 @@ export function createAccessVerifier({ teamDomain, audience, fetch }: AccessVeri
 	/** The team's current public key named `kid`, fetching the key set when it's missing or old. */
 	async function publicKey(kid: unknown, now: number): Promise<PublicKey | undefined> {
 		if (typeof kid !== 'string') return undefined;
-		const find = () =>
+		const findCachedKey = () =>
 			cached && now - cached.fetchedAt < KEY_SET_MAX_AGE_MS ? cached.keys.find((key) => key.kid === kid) : undefined;
 
-		const key = find();
+		const key = findCachedKey();
 		if (key || now - lastAttempt < KEY_SET_MIN_REFRESH_INTERVAL_MS) return key;
 		await refresh(now);
-		return find();
+		return findCachedKey();
 	}
 
 	return {

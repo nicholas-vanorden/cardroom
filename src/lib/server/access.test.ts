@@ -72,10 +72,13 @@ function accessCerts(...keys: SigningKey[]) {
 	return { fetch: fetch as typeof globalThis.fetch, requests, served };
 }
 
+/** A verifier for the team whose key set is just `key`. */
+const verifierFor = (key: SigningKey) => createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+
 describe('verifying the Cloudflare Access identity', () => {
 	it("accepts a valid Access token and gives the Admin's email", async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const email = await verifier.verify(await sign(key, adminClaims()), now);
 
@@ -84,7 +87,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it("refuses a token issued for another Access application's audience", async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const token = await sign(key, adminClaims({ aud: ['some-other-application'] }));
 
@@ -93,7 +96,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it("refuses a token issued by another Access team", async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const token = await sign(key, adminClaims({ iss: 'https://someone-else.cloudflareaccess.com' }));
 
@@ -102,7 +105,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it('refuses a token from the moment it expires', async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 		const token = await sign(key, adminClaims({ exp: seconds(now) + 60 }));
 
 		expect(await verifier.verify(token, new Date(now.getTime() + 59_000))).toBe('dealer@example.com');
@@ -111,7 +114,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it('refuses a token with no expiry', async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const token = await sign(key, adminClaims({ exp: undefined }));
 
@@ -120,7 +123,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it('refuses a token before it becomes valid', async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const token = await sign(key, adminClaims({ nbf: seconds(now) + 60 }));
 
@@ -130,7 +133,7 @@ describe('verifying the Cloudflare Access identity', () => {
 	it("refuses a token signed with a key that isn't one of the team's", async () => {
 		const teamKey = await signingKey('key-1');
 		const forgersKey = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(teamKey).fetch });
+		const verifier = verifierFor(teamKey);
 
 		const token = await sign(forgersKey, adminClaims());
 
@@ -139,7 +142,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it('refuses a token whose claims were changed after signing', async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 		const [header, , signature] = (await sign(key, adminClaims())).split('.');
 
 		const token = `${header}.${encodeJson(adminClaims({ email: 'intruder@example.com' }))}.${signature}`;
@@ -149,7 +152,7 @@ describe('verifying the Cloudflare Access identity', () => {
 
 	it("refuses a token that doesn't name RS256 as its algorithm", async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const token = await sign(key, adminClaims(), { alg: 'none', kid: 'key-1', typ: 'JWT' });
 
@@ -165,14 +168,14 @@ describe('verifying the Cloudflare Access identity', () => {
 		['too many parts', 'e30.e30.c2ln.e30']
 	])('refuses %s', async (_, token) => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		expect(await verifier.verify(token, now)).toBeNull();
 	});
 
 	it('refuses a token for an identity without an email, such as a service token', async () => {
 		const key = await signingKey('key-1');
-		const verifier = createAccessVerifier({ teamDomain, audience, fetch: accessCerts(key).fetch });
+		const verifier = verifierFor(key);
 
 		const token = await sign(key, adminClaims({ email: undefined, common_name: 'deploy-bot.access' }));
 
@@ -268,6 +271,15 @@ describe("the team's public keys", () => {
 		expect(await verifier.verify(token, now)).toBeNull();
 		reachable = true;
 		expect(await verifier.verify(token, new Date(now.getTime() + 60_000))).toBe('dealer@example.com');
+	});
+
+	it('skip entries in the set that are not keys', async () => {
+		const key = await signingKey('key-1');
+		const certs = accessCerts(key);
+		certs.served.keys = [null, 'junk', { kty: 'RSA' }, key.publicJwk] as never;
+		const verifier = createAccessVerifier({ teamDomain, audience, fetch: certs.fetch });
+
+		expect(await verifier.verify(await sign(key, adminClaims()), now)).toBe('dealer@example.com');
 	});
 
 	it('refuse every token when Access answers with an error', async () => {

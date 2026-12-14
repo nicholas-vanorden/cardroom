@@ -35,6 +35,7 @@ async function adminIdentity(request: Request): Promise<string | null> {
 	accessVerifier ??= createAccessVerifier({
 		teamDomain: env.ACCESS_TEAM_DOMAIN ?? '',
 		audience: env.ACCESS_AUDIENCE ?? '',
+		// Wrapped: Workers refuses a `fetch` called with any `this` but the global scope.
 		fetch: (input, init) => fetch(input, init)
 	});
 	return accessVerifier.verify(request.headers.get('Cf-Access-Jwt-Assertion'), new Date());

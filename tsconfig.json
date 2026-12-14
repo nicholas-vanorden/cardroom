@@ -6,6 +6,7 @@
 	"include": [
 		"src",
 		"vite.config.ts",
+		"vite-plugin-scheduled-handler.ts",
 		".cloudflare/types",
 		"vitest.config.ts",
 		"cloudflare.config.ts"

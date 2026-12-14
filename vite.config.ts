@@ -1,6 +1,7 @@
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+import { scheduledHandler } from './vite-plugin-scheduled-handler.ts';
 
 export default defineConfig({
 	plugins: [
@@ -11,6 +12,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter()
-		})
+		}),
+		// After sveltekit(), so it runs after the adapter has written the Worker.
+		scheduledHandler('src/scheduled.ts')
 	]
 });

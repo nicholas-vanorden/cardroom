@@ -27,10 +27,10 @@ const WHOLE_NUMBER = /^\d+$/;
 const MONEY_ERROR = 'Enter a dollar amount, like 60 or 60.50.';
 const COUNT_ERROR = 'Enter a whole number greater than zero.';
 
-type Parsed<T> = { value: T | null; error?: string };
+export type Parsed<T> = { value: T | null; error?: string };
 
 /** Dollars ("60", "$60.50", "1,000") to cents. Blank is null. */
-function parseDollars(text: string): Parsed<number> {
+export function parseDollars(text: string): Parsed<number> {
 	const cleaned = text.trim().replace(/^\$/, '').replaceAll(',', '');
 	if (cleaned === '') return { value: null };
 	if (!MONEY.test(cleaned)) return { value: null, error: MONEY_ERROR };

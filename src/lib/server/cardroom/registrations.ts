@@ -27,7 +27,7 @@ export type RegisterResult =
 export type RegistrationErrors = Partial<Record<keyof RegistrationFields, string>>;
 
 /** Loose on purpose: something@something.something, with no spaces. */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Validates and tidies what a Player entered. Email is matched trimmed and lowercased. */
 function parseRegistrationFields(

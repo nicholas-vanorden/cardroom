@@ -1,8 +1,12 @@
 import { outboxOperations } from './outbox.ts';
+import { playerOperations } from './players.ts';
 import { registrationOperations } from './registrations.ts';
+import { resultOperations } from './results.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
 
+export type * from './players.ts';
+export type * from './results.ts';
 export type * from './weekly-tournaments.ts';
 
 export type { OutboxEmail } from './outbox.ts';
@@ -214,6 +218,8 @@ export function createCardRoom(db: D1Database) {
 		},
 
 		...registrationOperations(db),
+		...playerOperations(db),
+		...resultOperations(db),
 		...outboxOperations(db)
 	};
 }

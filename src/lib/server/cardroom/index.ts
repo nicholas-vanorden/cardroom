@@ -1,4 +1,16 @@
+import { outboxOperations } from './outbox.ts';
+import { registrationOperations } from './registrations.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
+
+export type { OutboxEmail } from './outbox.ts';
+export type {
+	RegisterResult,
+	Registration,
+	RegistrationErrors,
+	RegistrationFields,
+	RegistrationStatus,
+	Seats
+} from './registrations.ts';
 
 /** What an Admin enters for a Tournament, as the admin form submits it. */
 export interface TournamentFields {
@@ -194,7 +206,10 @@ export function createCardRoom(db: D1Database) {
 				.bind(id)
 				.first<TournamentRow>();
 			return row ? toPublicTournament(row) : null;
-		}
+		},
+
+		...registrationOperations(db),
+		...outboxOperations(db)
 	};
 }
 

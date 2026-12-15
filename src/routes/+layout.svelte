@@ -15,6 +15,7 @@
 		<a href="/">Schedule</a>
 		<a href="/weekly-tournaments">Weekly Tournaments</a>
 		<a href="/results">Results</a>
+		<a href="/leaderboard">Leaderboard</a>
 	</nav>
 </header>
 

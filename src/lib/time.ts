@@ -70,3 +70,8 @@ const displayFormatter = new Intl.DateTimeFormat('en-US', {
 export function formatCardRoomTime(instant: Date | string): string {
 	return displayFormatter.format(typeof instant === 'string' ? new Date(instant) : instant);
 }
+
+/** The calendar year an instant falls in at the Card Room, e.g. 2026 for 11:30 PM MST on Dec 31, 2026. */
+export function cardRoomYear(instant: Date | string): number {
+	return wallClockParts(typeof instant === 'string' ? new Date(instant) : instant).year;
+}

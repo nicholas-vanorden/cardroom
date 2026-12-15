@@ -11,3 +11,13 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # carries a valid Access token.
 ACCESS_TEAM_DOMAIN=
 ACCESS_AUDIENCE=
+
+# Email to Players, sent through Resend (ADR 0004) by the Worker's Cron Trigger every 5 minutes.
+# Without an API key, or without SITE_URL, nothing is sent and email waits in the outbox.
+RESEND_API_KEY=
+# The other email settings are not secrets. .dev.vars only supplies secrets, so they are read
+# from .env instead (see .env.example), and when deploying, from the environment:
+#   EMAIL_FROM       the "from" address; defaults to Resend's test sender, which delivers only
+#                    to the Resend account owner's own address
+#   EMAIL_DAILY_CAP  the most emails sent per UTC day; defaults to 100, Resend's free daily limit
+#   SITE_URL         the site's public base URL, for cancel links and other links in emails

@@ -47,6 +47,12 @@ function player(overrides: Partial<RegistrationFields> = {}): RegistrationFields
 	};
 }
 
+/** The unsent confirmation emails, oldest first. */
+async function unsentConfirmations() {
+	const emails = await createCardRoom(env.DB).listUnsentEmails();
+	return emails.flatMap((e) => (e.kind === 'confirmation' ? [e] : []));
+}
+
 describe('registering online', () => {
 	it('confirms a Registration while seats remain', async () => {
 		const room = createCardRoom(env.DB);
@@ -89,6 +95,8 @@ describe('confirmation email', () => {
 				recipient: 'ada@example.com',
 				kind: 'confirmation',
 				createdAt: beforeDeadline.toISOString(),
+				attempts: 0,
+				lastError: null,
 				data: {
 					tournamentId: tournament.id,
 					tournamentName: 'Friday Deepstack',
@@ -110,7 +118,7 @@ describe('confirmation email', () => {
 
 		await room.register(tournament.id, player({ email: 'waiting@example.com' }), beforeDeadline);
 
-		const emails = await room.listUnsentEmails();
+		const emails = await unsentConfirmations();
 		expect(emails.map((e) => [e.recipient, e.kind, e.data.status, e.data.waitlistPosition])).toEqual([
 			['seated@example.com', 'confirmation', 'confirmed', null],
 			['waiting@example.com', 'confirmation', 'waitlisted', 1]
@@ -123,7 +131,7 @@ describe('confirmation email', () => {
 		await room.register(tournament.id, player({ email: 'one@example.com' }), beforeDeadline);
 		await room.register(tournament.id, player({ email: 'two@example.com' }), beforeDeadline);
 
-		const [one, two] = await room.listUnsentEmails();
+		const [one, two] = await unsentConfirmations();
 
 		expect(one.data.cancelPath).not.toBe(two.data.cancelPath);
 	});

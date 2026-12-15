@@ -17,7 +17,16 @@ export type {
 } from './results.ts';
 export type * from './weekly-tournaments.ts';
 
-export type { OutboxEmail } from './outbox.ts';
+export { renderEmail, type RenderedEmail } from './emails.ts';
+
+export type {
+	DeliverOutboxOptions,
+	DeliverOutboxResult,
+	EmailContent,
+	EmailSender,
+	OutboxEmail,
+	OutgoingEmail
+} from './outbox.ts';
 export type {
 	RegisterResult,
 	Registration,

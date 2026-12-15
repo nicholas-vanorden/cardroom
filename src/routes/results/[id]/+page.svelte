@@ -30,7 +30,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each result.cashes as cash, i (i)}
+			{#each result.cashes as cash}
 				<tr>
 					<td>{cash.placeLabel}</td>
 					<td>{cash.playerName}</td>

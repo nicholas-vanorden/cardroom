@@ -62,7 +62,7 @@ describe('the public Results list', () => {
 		const newer = await createWithResults({ name: 'Holiday Classic', startsAt: '2026-12-26T12:00' });
 		await createPublished({ name: 'Not posted yet', startsAt: '2026-12-31T19:00' });
 
-		const results = await room.listResults();
+		const results = await room.listPublicResults();
 
 		expect(results).toEqual([
 			{ tournamentId: newer.id, name: 'Holiday Classic', startsAt: '2026-12-26T19:00:00.000Z' },
@@ -161,7 +161,7 @@ describe('a public Result', () => {
 		await room.removeResults(tournament.id);
 
 		expect(await room.getPublicResult(tournament.id)).toBeNull();
-		expect(await room.listResults()).toEqual([]);
+		expect(await room.listPublicResults()).toEqual([]);
 	});
 
 	it('is not shown for a Tournament that does not exist', async () => {

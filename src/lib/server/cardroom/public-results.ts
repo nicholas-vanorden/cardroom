@@ -1,4 +1,4 @@
-import { placeLabel } from './results.ts';
+import { placeLabel, TIED } from './results.ts';
 
 /** A posted Result in the public Results list. */
 export interface ResultSummary {
@@ -53,7 +53,7 @@ function toSummary(row: ResultSummaryRow): ResultSummary {
 export function publicResultOperations(db: D1Database) {
 	return {
 		/** Tournaments whose Results are posted, newest first. */
-		async listResults(): Promise<ResultSummary[]> {
+		async listPublicResults(): Promise<ResultSummary[]> {
 			const { results } = await db
 				.prepare(`SELECT id, name, starts_at FROM tournaments WHERE ${VISIBLE} ORDER BY starts_at DESC, id DESC`)
 				.all<ResultSummaryRow>();
@@ -71,8 +71,7 @@ export function publicResultOperations(db: D1Database) {
 			const { results } = await db
 				.prepare(
 					`SELECT p.first_name, p.last_name, e.place, e.payout_cents,
-						EXISTS (SELECT 1 FROM entries o WHERE o.tournament_id = e.tournament_id
-							AND o.place = e.place AND o.id <> e.id) AS tied
+						${TIED} AS tied
 					FROM entries e JOIN players p ON p.id = e.player_id
 					WHERE e.tournament_id = ? AND e.place IS NOT NULL
 					ORDER BY e.place, p.first_name, p.last_name, p.id`

@@ -1,4 +1,9 @@
-import { CONFIRMED_COUNT, WAITLIST_POSITION } from './registrations.ts';
+import {
+	CONFIRMED_COUNT,
+	REGISTRATION_EMAIL_FIELDS,
+	WAITLIST_POSITION,
+	type RegistrationStatus
+} from './registrations.ts';
 
 /**
  * Whether a Registration can be cancelled from its cancel link: it can until the Tournament's
@@ -16,7 +21,7 @@ export interface CancelView {
 	};
 	firstName: string;
 	lastName: string;
-	status: 'confirmed' | 'waitlisted' | 'cancelled';
+	status: RegistrationStatus | 'cancelled';
 	/** Null unless waitlisted. */
 	waitlistPosition: number | null;
 	state: CancelState;
@@ -37,7 +42,9 @@ type RegistrationMatch = { cancelToken: string } | { id: number };
  * Registration Deadline, move the oldest waitlisted Registrations up to confirmed until the
  * confirmed count reaches the Seat Limit, queueing a "promoted" email for each.
  * Cancelling a waitlisted Registration moves no one up. With `untilStart`, nothing happens
- * once the Tournament has started. The last statement is the cancellation itself.
+ * once the Tournament has started: a Player's cancel link passes it, an Admin's removal won't.
+ * A promoted Player without an email address (a phone-in) is moved up but not emailed.
+ * The last statement is the cancellation itself.
  */
 function cancellationStatements(
 	db: D1Database,
@@ -64,14 +71,7 @@ function cancellationStatements(
 		db
 			.prepare(
 				`INSERT INTO outbox_emails (recipient, kind, data, created_at)
-				SELECT p.email, 'promoted', json_object(
-					'tournamentId', t.id,
-					'tournamentName', t.name,
-					'startsAt', t.starts_at,
-					'firstName', p.first_name,
-					'lastName', p.last_name,
-					'cancelPath', '/cancel/' || r.cancel_token
-				), ?
+				SELECT p.email, 'promoted', json_object(${REGISTRATION_EMAIL_FIELDS}), ?
 				FROM registrations r
 				JOIN players p ON p.id = r.player_id
 				JOIN tournaments t ON t.id = r.tournament_id

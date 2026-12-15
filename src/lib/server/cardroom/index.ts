@@ -1,7 +1,9 @@
 import { cancellationOperations } from './cancellations.ts';
 import { leaderboardOperations } from './leaderboard.ts';
 import { outboxOperations } from './outbox.ts';
+import { playerMergeOperations } from './player-merge.ts';
 import { playerOperations } from './players.ts';
+export type { MergePlayersResult } from './player-merge.ts';
 import { publicResultOperations } from './public-results.ts';
 import { registrationOperations } from './registrations.ts';
 import { resultOperations } from './results.ts';
@@ -9,7 +11,15 @@ import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts'
 import { weeklyResultOperations } from './weekly-results.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
 
-export type { AddPlayerResult, NewPlayerErrors, NewPlayerFields, Player } from './players.ts';
+export type {
+	AddPlayerResult,
+	NewPlayerErrors,
+	NewPlayerFields,
+	Player,
+	PlayerErrors,
+	PlayerFields,
+	UpdatePlayerResult
+} from './players.ts';
 export type {
 	Entry,
 	EntryErrors,
@@ -244,6 +254,7 @@ export function createCardRoom(db: D1Database) {
 
 		...registrationOperations(db),
 		...playerOperations(db),
+		...playerMergeOperations(db),
 		...resultOperations(db),
 		...publicResultOperations(db),
 		...leaderboardOperations(db),

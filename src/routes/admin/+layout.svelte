@@ -8,6 +8,7 @@
 	<nav>
 		<a href="/admin">Admin: Tournaments</a>
 		<a href="/admin/weekly">Weekly</a>
+		<a href="/admin/players">Players</a>
 	</nav>
 	<span>Signed in as {data.adminEmail}</span>
 </div>

@@ -24,7 +24,7 @@ Website for a single poker card room in Eureka, Montana. It publishes the tourna
 - Create, edit, copy, publish, and cancel tournaments. Changing a tournament's date, time, or buy-in, or cancelling it, emails everyone registered.
 - Add registrations for players who phone in, optionally going past the seat limit, and remove registrations.
 - Post and edit results. The results screen starts from the confirmed registrations; the admin ticks off who showed up, adds walk-ins, and records each player's rebuy count and whether they took the add-on, plus a place and payout for those who cashed.
-- Merge duplicate player records.
+- Edit and merge duplicate player records under `/admin/players`. A merge moves the duplicate's registrations and results to the player kept; for now a player on a Weekly Result can't be merged away.
 - Choose per tournament whether it counts toward the leaderboard.
 - Add, edit, and delete Weekly Tournaments (name, day of the week, start time, and an optional note) under `/admin/weekly`.
 

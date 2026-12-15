@@ -32,7 +32,7 @@ export interface Leaderboard {
 }
 
 /** A counted cashing Entry joined to its Player. */
-interface CashRow {
+interface CashingEntryRow {
 	id: number;
 	first_name: string;
 	last_name: string;
@@ -43,7 +43,7 @@ interface CashRow {
 }
 
 /** A Player's running totals while the Leaderboard is added up. */
-interface Standing {
+interface Tally {
 	player: LeaderboardPlayer;
 	totalPayoutCents: number;
 	cashes: number;
@@ -69,33 +69,33 @@ export function leaderboardOperations(db: D1Database) {
 						AND t.status <> 'cancelled'
 						AND t.counts_toward_leaderboard = 1`
 				)
-				.all<CashRow>();
+				.all<CashingEntryRow>();
 
 			// The year is the Card Room's, so it can't be taken from the UTC start time in SQL.
-			const cashes = results.map((cash) => ({ ...cash, year: cardRoomYear(cash.starts_at) }));
-			const years = [...new Set(cashes.map((cash) => cash.year))].sort((a, b) => b - a);
+			const cashingEntries = results.map((entry) => ({ ...entry, year: cardRoomYear(entry.starts_at) }));
+			const years = [...new Set(cashingEntries.map((entry) => entry.year))].sort((a, b) => b - a);
 
-			const byPlayer = new Map<number, Standing>();
-			for (const cash of cashes) {
-				if (year !== null && cash.year !== year) continue;
-				const standing = byPlayer.get(cash.id) ?? {
-					player: { id: cash.id, firstName: cash.first_name, lastName: cash.last_name },
+			const byPlayer = new Map<number, Tally>();
+			for (const entry of cashingEntries) {
+				if (year !== null && entry.year !== year) continue;
+				const tally = byPlayer.get(entry.id) ?? {
+					player: { id: entry.id, firstName: entry.first_name, lastName: entry.last_name },
 					totalPayoutCents: 0,
 					cashes: 0,
-					bestPlace: cash.place,
+					bestPlace: entry.place,
 					bestTied: true
 				};
-				standing.totalPayoutCents += cash.payout_cents;
-				standing.cashes += 1;
+				tally.totalPayoutCents += entry.payout_cents;
+				tally.cashes += 1;
 				// An outright finish beats a tie at the same place.
-				if (cash.place < standing.bestPlace || (cash.place === standing.bestPlace && cash.tied === 0)) {
-					standing.bestPlace = cash.place;
-					standing.bestTied = cash.tied === 1;
+				if (entry.place < tally.bestPlace || (entry.place === tally.bestPlace && entry.tied === 0)) {
+					tally.bestPlace = entry.place;
+					tally.bestTied = entry.tied === 1;
 				}
-				byPlayer.set(cash.id, standing);
+				byPlayer.set(entry.id, tally);
 			}
 
-			const standings = [...byPlayer.values()].sort(
+			const tallies = [...byPlayer.values()].sort(
 				(a, b) =>
 					b.totalPayoutCents - a.totalPayoutCents ||
 					a.player.firstName.localeCompare(b.player.firstName) ||
@@ -103,14 +103,14 @@ export function leaderboardOperations(db: D1Database) {
 					a.player.id - b.player.id
 			);
 			const rows: LeaderboardRow[] = [];
-			for (const [i, s] of standings.entries()) {
+			for (const [i, tally] of tallies.entries()) {
 				const previous = rows.at(-1);
 				rows.push({
-					rank: previous?.totalPayoutCents === s.totalPayoutCents ? previous.rank : i + 1,
-					player: s.player,
-					totalPayoutCents: s.totalPayoutCents,
-					cashes: s.cashes,
-					bestFinish: placeLabel(s.bestPlace, s.bestTied)
+					rank: previous?.totalPayoutCents === tally.totalPayoutCents ? previous.rank : i + 1,
+					player: tally.player,
+					totalPayoutCents: tally.totalPayoutCents,
+					cashes: tally.cashes,
+					bestFinish: placeLabel(tally.bestPlace, tally.bestTied)
 				});
 			}
 			return { year, years, rows };

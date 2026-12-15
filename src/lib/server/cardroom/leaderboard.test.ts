@@ -57,7 +57,7 @@ async function cancelTournament(id: number) {
 }
 
 /** The Leaderboard's rows as [first name, total Payout in cents, cashes, best finish]. */
-async function standings(year: number | null = null) {
+async function leaderboardRows(year: number | null = null) {
 	const leaderboard = await createCardRoom(env.DB).getLeaderboard(year);
 	return leaderboard.rows.map((r) => [r.player.firstName, r.totalPayoutCents, r.cashes, r.bestFinish]);
 }
@@ -70,7 +70,7 @@ describe('the all-time Leaderboard', () => {
 		await playTournament([entry(ada, '1', '500'), entry(alan, '2', '300'), entry(grace)], { startsAt: '2026-12-03T19:00' });
 		await playTournament([entry(alan, '1', '400'), entry(ada, '3', '100.50'), entry(grace)], { startsAt: '2026-12-10T19:00' });
 
-		expect(await standings()).toEqual([
+		expect(await leaderboardRows()).toEqual([
 			['Alan', 70000, 2, '1st'],
 			['Ada', 60050, 2, '1st']
 		]);
@@ -88,7 +88,7 @@ describe('which Tournaments count', () => {
 			countsTowardLeaderboard: false
 		});
 
-		expect(await standings()).toEqual([['Ada', 50000, 1, '1st']]);
+		expect(await leaderboardRows()).toEqual([['Ada', 50000, 1, '1st']]);
 	});
 
 	it('leaves out a Cancelled Tournament, even when it has Results', async () => {
@@ -98,7 +98,7 @@ describe('which Tournaments count', () => {
 		const cancelled = await playTournament([entry(alan, '1', '1000')], { startsAt: '2026-12-10T19:00' });
 		await cancelTournament(cancelled);
 
-		expect(await standings()).toEqual([['Ada', 50000, 1, '1st']]);
+		expect(await leaderboardRows()).toEqual([['Ada', 50000, 1, '1st']]);
 	});
 
 	it('is empty before any counted Results are posted', async () => {
@@ -120,17 +120,17 @@ describe('a single calendar year', () => {
 	it('counts a Tournament by its start date in Mountain time, even just before midnight on New Year\'s Eve', async () => {
 		await playAcrossNewYear();
 
-		expect(await standings(2026)).toEqual([
+		expect(await leaderboardRows(2026)).toEqual([
 			['Ada', 50000, 1, '1st'],
 			['Alan', 10000, 1, '2nd']
 		]);
-		expect(await standings(2027)).toEqual([['Alan', 30000, 1, '1st']]);
+		expect(await leaderboardRows(2027)).toEqual([['Alan', 30000, 1, '1st']]);
 	});
 
 	it('adds up every year for all time', async () => {
 		await playAcrossNewYear();
 
-		expect(await standings()).toEqual([
+		expect(await leaderboardRows()).toEqual([
 			['Ada', 50000, 1, '1st'],
 			['Alan', 40000, 2, '1st'],
 			['Grace', 20000, 1, '1st']
@@ -151,7 +151,7 @@ describe('a single calendar year', () => {
 	it('is empty for a year without counted Results', async () => {
 		await playAcrossNewYear();
 
-		expect(await standings(2024)).toEqual([]);
+		expect(await leaderboardRows(2024)).toEqual([]);
 	});
 });
 
@@ -167,7 +167,7 @@ describe('best finish', () => {
 			startsAt: '2026-12-10T19:00'
 		});
 
-		expect(await standings()).toEqual([
+		expect(await leaderboardRows()).toEqual([
 			['Grace', 70000, 2, '1st'],
 			['Ada', 60000, 2, 'T-1st'],
 			['Alan', 60000, 2, 'T-1st']
@@ -185,7 +185,7 @@ describe('best finish', () => {
 		await playTournament([entry(alan, '1', '300'), entry(ada, '2', '100')], { startsAt: '2026-12-10T19:00' });
 		await playTournament([entry(ada, '2', '100'), entry(grace, '2', '100')], { startsAt: '2026-12-17T19:00' });
 
-		const [, adaRow] = await standings();
+		const [, adaRow] = await leaderboardRows();
 		expect(adaRow).toEqual(['Ada', 30000, 3, '2nd']);
 	});
 });

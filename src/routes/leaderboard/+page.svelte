@@ -13,7 +13,7 @@
 
 <h1>Leaderboard</h1>
 
-<p class="intro">Players ranked by total Payouts. Some special events don't count.</p>
+<p class="intro">Players ranked by total Payouts. Only Tournaments marked to count toward the Leaderboard are included.</p>
 
 {#if data.leaderboard.years.length > 0}
 	<form method="get" class="period">

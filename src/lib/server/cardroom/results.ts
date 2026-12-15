@@ -127,9 +127,16 @@ function ordinal(place: number): string {
 }
 
 /** A finishing place as it's shown: "2nd", or "T-2nd" when it's shared. */
-function placeLabel(place: number, tied: boolean): string {
+export function placeLabel(place: number, tied: boolean): string {
 	return `${tied ? 'T-' : ''}${ordinal(place)}`;
 }
+
+/**
+ * SQL for whether the Entry aliased `e` shares its place with another Entry in its Tournament,
+ * as in a Chop. Entries that didn't cash have no place, so they never tie.
+ */
+export const TIED = `EXISTS (SELECT 1 FROM entries o WHERE o.tournament_id = e.tournament_id
+	AND o.place = e.place AND o.id <> e.id)`;
 
 /** An Entry joined to its Player: the Player's columns, then the Entry's. */
 interface EntryRow extends PlayerRow {
@@ -159,8 +166,7 @@ export function resultOperations(db: D1Database) {
 			.prepare(
 				`SELECT p.id, p.first_name, p.last_name, p.email, p.phone,
 					e.rebuys, e.took_add_on, e.place, e.payout_cents,
-					EXISTS (SELECT 1 FROM entries o WHERE o.tournament_id = e.tournament_id
-						AND o.place = e.place AND o.id <> e.id) AS tied
+					${TIED} AS tied
 				FROM entries e JOIN players p ON p.id = e.player_id
 				WHERE e.tournament_id = ?
 				ORDER BY e.place IS NULL, e.place, p.first_name, p.last_name, p.id`

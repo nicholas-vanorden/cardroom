@@ -3,6 +3,15 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	/** Whether no Series is current and the one shown is the latest, so the next Weekly Tournament starts a new one. */
+	let awaitingNewSeries = $derived(
+		data.leaderboard !== null && !data.leaderboard.series.current && data.series[0]?.id === data.leaderboard.series.id
+	);
+
+	function showSeries(event: Event) {
+		(event.currentTarget as HTMLSelectElement).form!.requestSubmit();
+	}
 </script>
 
 <svelte:head>
@@ -34,7 +43,25 @@
 
 <h2>Series Leaderboard</h2>
 {#if data.leaderboard}
-	<p class="intro">Series {data.leaderboard.series.number}</p>
+	<form method="GET" class="series-picker">
+		<label for="series">Series</label>
+		<select id="series" name="series" onchange={showSeries}>
+			{#each data.series as series (series.id)}
+				<option value={series.number} selected={series.id === data.leaderboard.series.id}>
+					{series.label}{series.current ? ' (current)' : ' · Final'}
+				</option>
+			{/each}
+		</select>
+		<noscript><button type="submit">Show</button></noscript>
+	</form>
+	<p class="intro">
+		{data.leaderboard.series.label}{#if data.leaderboard.series.current}
+			(current){:else}
+			· <strong>Final</strong>{/if}
+	</p>
+	{#if awaitingNewSeries}
+		<p>A new Series starts with the next Weekly Tournament.</p>
+	{/if}
 	<table class="leaderboard">
 		<thead>
 			<tr>
@@ -91,6 +118,16 @@
 	}
 	.contact {
 		font-weight: 600;
+	}
+	.series-picker {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+	.series-picker select,
+	.series-picker button {
+		font: inherit;
 	}
 	.leaderboard {
 		width: 100%;

@@ -2,7 +2,18 @@
 	import { DAYS_OF_WEEK, formatCalendarDate, formatWallClockTime } from '#lib/weekly.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+
+	/** The newest Series: the only one that can be ended or reopened. */
+	let latestSeries = $derived(data.weeklyResults[0]?.series);
+
+	function confirmEndSeries(event: SubmitEvent) {
+		const series = latestSeries!;
+		const message =
+			`End Series ${series.number}? The next Weekly Result posted starts Series ${series.number + 1}, ` +
+			`even one for an earlier date. Post any outstanding Weekly Results first.`;
+		if (!confirm(message)) event.preventDefault();
+	}
 </script>
 
 <svelte:head>
@@ -57,9 +68,32 @@
 	{/if}
 </div>
 
+{#if form?.seriesError}
+	<p class="error" role="alert">{form.seriesError}</p>
+{/if}
+
+{#if latestSeries?.current}
+	<form method="POST" action="?/endSeries" class="series-action" onsubmit={confirmEndSeries}>
+		<p>
+			Ending Series {latestSeries.number} makes its Series Leaderboard final. The next Weekly Result posted, even one
+			for an earlier date, starts Series {latestSeries.number + 1}.
+		</p>
+		<button type="submit">End current Series</button>
+	</form>
+{:else if latestSeries}
+	<form method="POST" action="?/reopenSeries" class="series-action">
+		<input type="hidden" name="seriesId" value={latestSeries.id} />
+		<p>
+			Series {latestSeries.number} has ended. The next Weekly Result posted starts Series {latestSeries.number + 1}.
+			Reopen Series {latestSeries.number} to post into it instead.
+		</p>
+		<button type="submit">Reopen Series {latestSeries.number}</button>
+	</form>
+{/if}
+
 {#each data.weeklyResults as group (group.series.id)}
 	<section>
-		<h3>Series {group.series.number}{#if group.series.current} <small>(current)</small>{/if}</h3>
+		<h3>{group.series.label} <small>{group.series.current ? '(current)' : 'Final'}</small></h3>
 		<table>
 			<thead>
 				<tr><th>Date</th><th>Weekly Tournament</th><th>Players</th></tr>
@@ -104,6 +138,33 @@
 	}
 	.results-heading {
 		margin-top: 2rem;
+	}
+	.error {
+		color: #b91c1c;
+	}
+	.series-action {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 1rem;
+		padding: 0.75rem 1rem;
+		border: 1px solid #d4d4d8;
+		border-radius: 0.5rem;
+		background: white;
+	}
+	.series-action p {
+		margin: 0;
+	}
+	.series-action button {
+		font: inherit;
+		padding: 0.5rem 1rem;
+		border: 0;
+		border-radius: 0.375rem;
+		background: #14532d;
+		color: white;
+		cursor: pointer;
+		white-space: nowrap;
 	}
 	.button {
 		padding: 0.5rem 1rem;

@@ -22,7 +22,11 @@
 />
 
 <form method="POST" action="?/delete" class="delete" onsubmit={confirmDelete}>
-	<p>Deleting removes this Weekly Tournament from the public page.</p>
+	{#if form?.deleteError}
+		<p class="error" role="alert">{form.deleteError}</p>
+	{:else}
+		<p>Deleting removes this Weekly Tournament from the public page.</p>
+	{/if}
 	<button type="submit">Delete</button>
 </form>
 
@@ -41,6 +45,9 @@
 	}
 	.delete p {
 		margin: 0;
+	}
+	.delete .error {
+		color: #991b1b;
 	}
 	.delete button {
 		font: inherit;

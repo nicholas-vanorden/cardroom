@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { DAYS_OF_WEEK, formatWallClockTime } from '#lib/weekly.ts';
+	import { DAYS_OF_WEEK, formatCalendarDate, formatWallClockTime } from '#lib/weekly.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -34,6 +34,35 @@
 	</table>
 {/if}
 
+<div class="heading results-heading">
+	<h2>Weekly Results</h2>
+	{#if data.weeklyTournaments.length > 0}
+		<a class="button" href="/admin/weekly/results/new">Post a Weekly Result</a>
+	{/if}
+</div>
+
+{#each data.weeklyResults as group (group.series.id)}
+	<section>
+		<h3>Series {group.series.number}{#if group.series.current} <small>(current)</small>{/if}</h3>
+		<table>
+			<thead>
+				<tr><th>Date</th><th>Weekly Tournament</th><th>Players</th></tr>
+			</thead>
+			<tbody>
+				{#each group.weeklyResults as result (result.id)}
+					<tr>
+						<td><a href="/admin/weekly/results/{result.id}">{formatCalendarDate(result.date)}</a></td>
+						<td>{result.weeklyTournament.name}</td>
+						<td>{result.players}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</section>
+{:else}
+	<p>No Weekly Results yet.</p>
+{/each}
+
 <p><a href="/weekly-tournaments">See the public Weekly Tournaments page</a></p>
 
 <style>
@@ -44,8 +73,12 @@
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}
-	.heading h1 {
+	.heading h1,
+	.heading h2 {
 		margin: 0;
+	}
+	.results-heading {
+		margin-top: 2rem;
 	}
 	.button {
 		padding: 0.5rem 1rem;

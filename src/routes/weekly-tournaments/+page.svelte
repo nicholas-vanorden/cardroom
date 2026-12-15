@@ -33,7 +33,35 @@
 {/if}
 
 <h2>Series Leaderboard</h2>
-<p>No Series results yet.</p>
+{#if data.leaderboard}
+	<p class="intro">Series {data.leaderboard.series.number}</p>
+	<table class="leaderboard">
+		<thead>
+			<tr>
+				<th scope="col">Rank</th>
+				<th scope="col">Player</th>
+				<th scope="col" class="number">Points</th>
+				<th scope="col" class="number">Played</th>
+				<th scope="col" class="number">Cashes</th>
+				<th scope="col" class="number">Wins</th>
+			</tr>
+		</thead>
+		<tbody>
+			{#each data.leaderboard.rows as row (row.playerId)}
+				<tr>
+					<td>{row.rankLabel}</td>
+					<td>{row.firstName} {row.lastName}</td>
+					<td class="number">{row.points}</td>
+					<td class="number">{row.played}</td>
+					<td class="number">{row.cashes}</td>
+					<td class="number">{row.wins}</td>
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+{:else}
+	<p>No Series results yet.</p>
+{/if}
 
 <style>
 	.intro {
@@ -63,5 +91,19 @@
 	}
 	.contact {
 		font-weight: 600;
+	}
+	.leaderboard {
+		width: 100%;
+		border-collapse: collapse;
+		background: white;
+	}
+	.leaderboard th,
+	.leaderboard td {
+		text-align: left;
+		padding: 0.5rem 0.75rem;
+		border-bottom: 1px solid #e4e4e7;
+	}
+	.leaderboard .number {
+		text-align: right;
 	}
 </style>

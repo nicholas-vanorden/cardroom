@@ -75,3 +75,9 @@ export function formatCardRoomTime(instant: Date | string): string {
 export function cardRoomYear(instant: Date | string): number {
 	return wallClockParts(typeof instant === 'string' ? new Date(instant) : instant).year;
 }
+
+/** The Card Room calendar date of an instant, "YYYY-MM-DD", as an `<input type="date">` uses. */
+export function cardRoomDate(instant: Date): string {
+	const p = wallClockParts(instant);
+	return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}

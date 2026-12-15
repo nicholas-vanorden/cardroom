@@ -127,7 +127,7 @@ function ordinal(place: number): string {
 }
 
 /** A finishing place as it's shown: "2nd", or "T-2nd" when it's shared. */
-function placeLabel(place: number, tied: boolean): string {
+export function placeLabel(place: number, tied: boolean): string {
 	return `${tied ? 'T-' : ''}${ordinal(place)}`;
 }
 

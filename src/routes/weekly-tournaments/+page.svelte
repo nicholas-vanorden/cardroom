@@ -34,10 +34,7 @@
 
 <h2>Series Leaderboard</h2>
 {#if data.leaderboard}
-	<p class="intro">
-		Series {data.leaderboard.series.number}. 1 Point for playing, plus 10, 7, 5, 3 or 2 for
-		finishing 1st to 5th.
-	</p>
+	<p class="intro">Series {data.leaderboard.series.number}</p>
 	<table class="leaderboard">
 		<thead>
 			<tr>

@@ -88,7 +88,7 @@ export interface SeriesLeaderboardRow {
 	wins: number;
 }
 
-/** A Series' Points standings, highest Points first. */
+/** A Series Leaderboard: its Players by total Points, highest first. */
 export interface SeriesLeaderboard {
 	series: Series;
 	rows: SeriesLeaderboardRow[];

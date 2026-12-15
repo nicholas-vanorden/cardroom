@@ -7,37 +7,37 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const room = cardRoom();
-	const result = await room.getWeeklyResult(weeklyResultIdParam(params.id));
-	if (!result) error(404, 'Weekly Result not found');
+	const weeklyResult = await room.getWeeklyResult(weeklyResultIdParam(params.id));
+	if (!weeklyResult) error(404, 'Weekly Result not found');
 	return {
-		result,
+		weeklyResult,
 		weeklyTournaments: await room.listWeeklyTournaments(),
 		today: cardRoomDate(new Date()),
 		initial: {
-			weeklyTournamentId: String(result.weeklyTournament.id),
-			date: result.date,
-			players: result.players.map((p) => ({ player: p.player, place: p.place === null ? '' : String(p.place) }))
+			weeklyTournamentId: String(weeklyResult.weeklyTournament.id),
+			date: weeklyResult.date,
+			players: weeklyResult.players.map((p) => ({ player: p.player, place: p.place === null ? '' : String(p.place) }))
 		}
 	};
 };
 
 export const actions: Actions = {
 	save: async ({ params, request }) => {
-		const result = await cardRoom().saveWeeklyResult(
+		const outcome = await cardRoom().saveWeeklyResult(
 			weeklyResultIdParam(params.id),
 			readWeeklyResultForm(await request.formData()),
 			new Date()
 		);
-		if (!result.ok) {
-			if ('error' in result) error(404, result.error);
-			return fail(400, { errors: result.errors, placeErrors: result.placeErrors });
+		if (!outcome.ok) {
+			if ('error' in outcome) error(404, outcome.error);
+			return fail(400, { errors: outcome.errors, placeErrors: outcome.placeErrors });
 		}
 		redirect(303, '/admin/weekly');
 	},
 
 	delete: async ({ params }) => {
-		const result = await cardRoom().deleteWeeklyResult(weeklyResultIdParam(params.id));
-		if (!result.ok) error(404, result.error);
+		const outcome = await cardRoom().deleteWeeklyResult(weeklyResultIdParam(params.id));
+		if (!outcome.ok) error(404, outcome.error);
 		redirect(303, '/admin/weekly');
 	}
 };

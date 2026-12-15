@@ -59,7 +59,7 @@ npm run check   # typecheck
 ```
 
 - **Database.** Migrations live in `migrations/`. During `npm run dev` the app applies any pending ones to its local database on the first request. Local data is kept in `.cloudflare/state/`; delete that folder to start over. `npm run preview` doesn't apply migrations, so run `npm run dev` once first. See ADR 0005.
-- **Admin sign-in.** Locally, `/admin` is open and you're signed in as `admin@localhost`. When deployed, admin requests are refused until Cloudflare Access verification is added (issue #6).
+- **Admin sign-in.** Under `npm run dev`, `/admin` is open and you're signed in as `admin@localhost`. Everywhere else (deployed, or `npm run preview`), each admin request must carry a valid Cloudflare Access token in the `Cf-Access-Jwt-Assertion` header, checked against the team's public keys, issuer and the application's audience; otherwise it gets a 403. Set the secrets `ACCESS_TEAM_DOMAIN` (such as `eureka-cardroom.cloudflareaccess.com`) and `ACCESS_AUDIENCE` (the Access application's AUD tag). Until both are set, every admin request is refused.
 - **Configuration.** The Worker and its bindings are defined in `cloudflare.config.ts`. Secrets go in `.dev.vars` locally; `.dev.vars.example` lists them. Without one, local development uses Turnstile's always-passing test keys.
 - **Weekly Tournament contact.** The public Weekly Tournaments page says "Call or text <name> at <number> to reserve a seat", using the Worker vars `WEEKLY_CONTACT_NAME` and `WEEKLY_CONTACT_NUMBER`. `cloudflare.config.ts` reads them from the environment when it's evaluated, including from `.env` files: copy `.env.example` to `.env` locally, and set them in the environment you deploy from. If either is blank, the line is left off.
 

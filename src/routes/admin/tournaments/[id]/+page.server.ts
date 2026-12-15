@@ -9,11 +9,11 @@ export const load: PageServerLoad = async ({ params }) => {
 	const room = cardRoom();
 	const tournament = await room.getTournament(id);
 	if (!tournament) error(404, 'Tournament not found');
-	const [seats, result] = await Promise.all([room.getSeats(id), room.getResults(id)]);
+	const [seats, postedResults] = await Promise.all([room.getSeats(id), room.getResults(id)]);
 	return {
 		tournament,
 		seats,
-		hasResults: result !== null,
+		hasResults: postedResults !== null,
 		// Weekly games are the usual reason to copy, so suggest the same time a week later.
 		copyStartsAt: addCardRoomDays(cardRoomDateTime(tournament.startsAt), 7)
 	};

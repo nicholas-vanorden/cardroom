@@ -1,6 +1,6 @@
 import { fromCardRoomLocal } from '#lib/time.ts';
 
-/** The outcome of cancelling or deleting a Tournament: done, or refused with an explanation. */
+/** The outcome of publishing, cancelling or deleting a Tournament: done, or refused with an explanation. */
 export type LifecycleResult = { ok: true } | { ok: false; error: string };
 
 export type CopyTournamentResult = { ok: true; tournamentId: number } | { ok: false; error: string };

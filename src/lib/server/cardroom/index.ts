@@ -7,7 +7,7 @@ import { registrationOperations } from './registrations.ts';
 import { resultOperations } from './results.ts';
 import { seriesOperations } from './series.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
-import { tournamentLifecycleOperations } from './tournament-lifecycle.ts';
+import { tournamentLifecycleOperations, type LifecycleResult } from './tournament-lifecycle.ts';
 import { weeklyResultOperations } from './weekly-results.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
 
@@ -97,7 +97,7 @@ export interface Tournament extends PublicTournament {
 	countsTowardLeaderboard: boolean;
 }
 
-export type PublishResult = { ok: true } | { ok: false; error: string };
+export type PublishResult = LifecycleResult;
 
 export type CreateTournamentResult =
 	| { ok: true; tournament: Tournament }

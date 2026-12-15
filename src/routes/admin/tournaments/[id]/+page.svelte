@@ -29,8 +29,8 @@
 	</p>
 {:else if form?.cancelled}
 	<p class="message success" role="status">
-		Cancelled. Online registration is closed, and {registered === 1 ? 'the 1 registered Player' : `all ${registered} registered Players`}
-		will be emailed. It stays on the public schedule, marked as cancelled, until its start time.
+		Cancelled. Online registration is closed, and every confirmed and waitlisted Player with an email
+		address will be emailed. It stays on the public schedule, marked as cancelled, until its start time.
 	</p>
 {/if}
 
@@ -84,12 +84,12 @@
 		action="?/cancel"
 		class="action"
 		onsubmit={confirmFirst(
-			`Cancel ${tournament.name}? This can't be undone. Online registration closes and ${registered} registered ${registered === 1 ? 'Player is' : 'Players are'} emailed.`
+			`Cancel ${tournament.name}? This can't be undone. Online registration closes, and its ${registered} confirmed and waitlisted ${registered === 1 ? 'Registration is' : 'Registrations are'} void.`
 		)}
 	>
 		<p>
 			Cancel this Tournament. Online registration closes, and every confirmed and waitlisted Player
-			({registered}) is emailed that it's cancelled.
+			({registered}) with an email address is emailed that it's cancelled.
 			{#if data.hasResults}Its Results will no longer be shown publicly or count toward the Leaderboard.{/if}
 		</p>
 		<button type="submit" class="danger">Cancel Tournament</button>

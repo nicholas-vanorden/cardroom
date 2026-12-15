@@ -6,14 +6,7 @@
 
 	const fullName = (p: Player) => `${p.firstName} ${p.lastName}`;
 
-	let values: PlayerFields = $derived(
-		form?.values ?? {
-			firstName: data.player.firstName,
-			lastName: data.player.lastName,
-			email: data.player.email ?? '',
-			phone: data.player.phone ?? ''
-		}
-	);
+	let values: PlayerFields = $derived(form?.values ?? data.values);
 	let errors = $derived(form?.errors ?? {});
 
 	function confirmMerge(survivor: Player) {
@@ -21,7 +14,8 @@
 			const message =
 				`Merge ${fullName(data.player)} into ${fullName(survivor)}? ` +
 				`All of ${fullName(data.player)}'s Registrations and Entries move to ${fullName(survivor)}, ` +
-				`and ${fullName(data.player)} is deleted. This can't be undone.`;
+				`and ${fullName(data.player)} is deleted. ${fullName(survivor)} keeps their own name, email and phone. ` +
+				`This can't be undone.`;
 			if (!confirm(message)) event.preventDefault();
 		};
 	}
@@ -70,7 +64,8 @@
 	<h2>Merge into another Player</h2>
 	<p>
 		If {fullName(data.player)} is a duplicate, find the Player to keep. This Player's Registrations and
-		Entries move to them, and this Player is deleted.
+		Entries move to them, and this Player is deleted. The Player you keep keeps their own name,
+		email and phone, taking this Player's email or phone only if they have none.
 	</p>
 	{#if form?.mergeError}
 		<p class="error" role="alert">{form.mergeError}</p>

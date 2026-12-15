@@ -24,8 +24,8 @@ interface MergedRecords {
 /** The Player-merge operations of the card room domain module. */
 export function playerMergeOperations(db: D1Database) {
 	/** The name of a Tournament both Players appear in through `table`, if there is one. */
-	async function sharedTournament(table: 'entries' | 'registrations', pair: MergePair, onlyActive: boolean) {
-		const active = onlyActive ? `AND d.status <> 'cancelled' AND s.status <> 'cancelled'` : '';
+	async function sharedTournament(table: 'entries' | 'registrations', pair: MergePair, ignoreCancelled: boolean) {
+		const active = ignoreCancelled ? `AND d.status <> 'cancelled' AND s.status <> 'cancelled'` : '';
 		const row = await db
 			.prepare(
 				`SELECT t.name FROM ${table} d

@@ -9,13 +9,13 @@
 	<title>Admin · Weekly Tournaments</title>
 </svelte:head>
 
-{#if data.retired}
+{#if data.removal?.removed === 'retired'}
 	<p class="notice" role="status">
-		{data.retired} has Weekly Results, so it was retired rather than deleted. Its Points still count,
+		{data.removal.name} has Weekly Results, so it was retired rather than deleted. Its Points still count,
 		and you can restore it.
 	</p>
-{:else if data.deleted}
-	<p class="notice" role="status">{data.deleted} was deleted.</p>
+{:else if data.removal?.removed === 'deleted'}
+	<p class="notice" role="status">{data.removal.name} was deleted.</p>
 {/if}
 
 <div class="heading">

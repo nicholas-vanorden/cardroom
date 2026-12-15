@@ -25,7 +25,7 @@ export const actions: Actions = {
 	remove: async ({ params }) => {
 		const result = await cardRoom().removeWeeklyTournament(weeklyTournamentIdParam(params.id));
 		if (!result.ok) error(404, result.error);
-		redirect(303, `/admin/weekly?${new URLSearchParams({ [result.removed]: result.name })}`);
+		redirect(303, `/admin/weekly?${new URLSearchParams({ removed: result.removed, name: result.name })}`);
 	},
 
 	restore: async ({ params }) => {

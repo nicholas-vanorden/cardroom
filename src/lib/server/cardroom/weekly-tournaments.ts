@@ -32,8 +32,10 @@ export type SaveWeeklyTournamentResult =
  * What removing a Weekly Tournament did: one with Weekly Results is retired, so its Points still
  * count, and one with none is deleted.
  */
+export type RemoveWeeklyTournamentOutcome = 'retired' | 'deleted';
+
 export type RemoveWeeklyTournamentResult =
-	| { ok: true; removed: 'retired' | 'deleted'; name: string }
+	| { ok: true; removed: RemoveWeeklyTournamentOutcome; name: string }
 	| { ok: false; error: string };
 
 export type RestoreWeeklyTournamentResult = { ok: true } | { ok: false; error: string };

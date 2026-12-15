@@ -143,14 +143,15 @@ export function weeklyResultOperations(db: D1Database) {
 		const weekly = /^\d+$/.test(idText)
 			? await db
 					.prepare(
-						`SELECT id, name, retired = 1 AND id IS NOT (SELECT weekly_tournament_id FROM weekly_results WHERE id = ?) AS closed
+						`SELECT id, name, retired,
+							id IN (SELECT weekly_tournament_id FROM weekly_results WHERE id = ?) AS already_its_own
 						FROM weekly_tournaments WHERE id = ?`
 					)
 					.bind(id, Number(idText))
-					.first<{ id: number; name: string; closed: number }>()
+					.first<{ id: number; name: string; retired: number; already_its_own: number }>()
 			: null;
 		if (!weekly) errors.weeklyTournamentId = 'Choose a Weekly Tournament.';
-		else if (weekly.closed === 1) {
+		else if (weekly.retired === 1 && weekly.already_its_own === 0) {
 			errors.weeklyTournamentId = `${weekly.name} is Retired. Restore it to post Weekly Results for it.`;
 		}
 

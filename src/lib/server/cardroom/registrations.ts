@@ -49,8 +49,8 @@ function parseRegistrationFields(
 /** A Registration's confirmation email is queued again at most this often. */
 const CONFIRMATION_RESEND_INTERVAL_MS = 10 * 60 * 1000;
 
-/** SQL: the number of confirmed Registrations in Tournament `t`. */
-const CONFIRMED_COUNT = `(SELECT COUNT(*) FROM registrations
+/** SQL: the number of confirmed Registrations in Tournament `t` (the query must alias it `t`). */
+export const CONFIRMED_COUNT = `(SELECT COUNT(*) FROM registrations
 	WHERE tournament_id = t.id AND status = 'confirmed')`;
 
 /** SQL: online Registration is open for Tournament `t` at the instant bound to `?`. */
@@ -58,9 +58,9 @@ const REGISTRATION_OPEN = `t.status = 'published' AND ? < t.registration_deadlin
 
 /**
  * SQL for the Waitlist position of the waitlisted Registration `r`: first come, first served,
- * by creation time and then ID.
+ * by creation time and then ID. The query must alias the Registration `r`.
  */
-const WAITLIST_POSITION = `(SELECT COUNT(*) FROM registrations w
+export const WAITLIST_POSITION = `(SELECT COUNT(*) FROM registrations w
 	WHERE w.tournament_id = r.tournament_id AND w.status = 'waitlisted'
 	AND (w.created_at < r.created_at OR (w.created_at = r.created_at AND w.id <= r.id)))`;
 
@@ -102,6 +102,17 @@ function newCancelToken(): string {
 }
 
 /**
+ * SQL: the `json_object` arguments every email about Registration `r` carries: its Tournament `t`,
+ * its Player `p` and its cancel link.
+ */
+export const REGISTRATION_EMAIL_FIELDS = `'tournamentId', t.id,
+	'tournamentName', t.name,
+	'startsAt', t.starts_at,
+	'firstName', p.first_name,
+	'lastName', p.last_name,
+	'cancelPath', '/cancel/' || r.cancel_token`;
+
+/**
  * A statement that queues a confirmation email for each Registration `r` matching `where`,
  * which uses the parameters after `now`.
  */
@@ -110,14 +121,9 @@ function queueConfirmation(db: D1Database, where: string, now: string, ...params
 		.prepare(
 			`INSERT INTO outbox_emails (recipient, kind, data, created_at)
 			SELECT p.email, 'confirmation', json_object(
-				'tournamentId', t.id,
-				'tournamentName', t.name,
-				'startsAt', t.starts_at,
-				'firstName', p.first_name,
-				'lastName', p.last_name,
+				${REGISTRATION_EMAIL_FIELDS},
 				'status', r.status,
-				'waitlistPosition', CASE WHEN r.status = 'waitlisted' THEN ${WAITLIST_POSITION} END,
-				'cancelPath', '/cancel/' || r.cancel_token
+				'waitlistPosition', CASE WHEN r.status = 'waitlisted' THEN ${WAITLIST_POSITION} END
 			), ?
 			FROM registrations r
 			JOIN players p ON p.id = r.player_id

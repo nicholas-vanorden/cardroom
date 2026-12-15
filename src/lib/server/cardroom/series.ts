@@ -12,9 +12,8 @@ export interface Series {
 	label: string;
 }
 
-export type EndSeriesResult = { ok: true } | { ok: false; error: string };
-
-export type ReopenSeriesResult = { ok: true } | { ok: false; error: string };
+/** The outcome of ending or reopening a Series. */
+export type SeriesChangeResult = { ok: true } | { ok: false; error: string };
 
 /** The columns `toSeries` reads, from `series s`. A Series always has a Weekly Result. */
 export const SERIES_COLUMNS = `s.id AS series_id, s.number AS series_number,
@@ -84,7 +83,7 @@ export function seriesOperations(db: D1Database) {
 		 * Ends the current Series. The next Weekly Result posted, whatever its date, starts the next
 		 * Series (ADR 0006).
 		 */
-		async endCurrentSeries(now: Date): Promise<EndSeriesResult> {
+		async endCurrentSeries(now: Date): Promise<SeriesChangeResult> {
 			const { meta } = await db
 				.prepare(`UPDATE series SET ended_at = ? WHERE ended_at IS NULL`)
 				.bind(now.toISOString())
@@ -93,7 +92,7 @@ export function seriesOperations(db: D1Database) {
 		},
 
 		/** Makes an ended Series current again. Only the most recent Series, while none is current. */
-		async reopenSeries(id: number): Promise<ReopenSeriesResult> {
+		async reopenSeries(id: number): Promise<SeriesChangeResult> {
 			const { meta } = await db
 				.prepare(
 					`UPDATE series SET ended_at = NULL

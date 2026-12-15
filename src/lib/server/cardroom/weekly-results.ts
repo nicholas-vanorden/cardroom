@@ -310,7 +310,7 @@ export function weeklyResultOperations(db: D1Database) {
 		},
 
 		/**
-		 * The Leaderboard of the Series with that number, or by default of the current Series, or
+		 * The Series Leaderboard of the Series with that number, or by default of the current Series, or
 		 * when none is current of the most recent one. Null when there's no such Series.
 		 */
 		async getSeriesLeaderboard(seriesNumber?: number): Promise<SeriesLeaderboard | null> {

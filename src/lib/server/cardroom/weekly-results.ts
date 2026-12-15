@@ -1,0 +1,404 @@
+import { cardRoomDate } from '#lib/time.ts';
+import { toPlayer, type Player, type PlayerRow } from './players.ts';
+import { placeLabel } from './results.ts';
+import { parseCount } from './tournament-fields.ts';
+
+/** One Player on a Weekly Result, as the admin form submits it. */
+export interface WeeklyResultPlayerFields {
+	playerId: number;
+	/** A positive whole number for a Player who cashed; blank for "None". */
+	place: string;
+}
+
+/** What an Admin enters for a Weekly Result, as the admin form submits it. */
+export interface WeeklyResultFields {
+	weeklyTournamentId: string;
+	/** A Card Room calendar date, "YYYY-MM-DD". */
+	date: string;
+	players: WeeklyResultPlayerFields[];
+}
+
+export type WeeklyResultErrors = Partial<Record<'weeklyTournamentId' | 'date' | 'players', string>>;
+
+/** What's wrong with a Weekly Result as entered. placeErrors is keyed by Player ID. */
+export type InvalidWeeklyResult = { ok: false; errors: WeeklyResultErrors; placeErrors: Record<number, string> };
+
+export type SaveWeeklyResultResult = { ok: true; id: number } | InvalidWeeklyResult | { ok: false; error: string };
+
+export type DeleteWeeklyResultResult = { ok: true } | { ok: false; error: string };
+
+/** One Player on a saved Weekly Result. */
+export interface WeeklyResultPlayer {
+	player: Player;
+	/** Null when the Player didn't cash ("None"). */
+	place: number | null;
+	/** How the place reads, e.g. "1st" or "T-2nd"; null when the Player didn't cash. */
+	placeLabel: string | null;
+}
+
+/** A saved Weekly Result, as an Admin edits it. Never shown publicly. */
+export interface WeeklyResult {
+	id: number;
+	weeklyTournament: { id: number; name: string };
+	date: string;
+	/** The Series it joined when first posted. */
+	seriesNumber: number;
+	/** Cashing Players by place, then the rest by name. */
+	players: WeeklyResultPlayer[];
+}
+
+/** A Series as the admin list shows it. */
+export interface Series {
+	id: number;
+	number: number;
+	/** Whether this is the Series new Weekly Results go into. */
+	current: boolean;
+}
+
+/** A Weekly Result as the admin list shows it. */
+export interface WeeklyResultSummary {
+	id: number;
+	weeklyTournament: { id: number; name: string };
+	date: string;
+	/** How many Players played. */
+	players: number;
+}
+
+export interface SeriesWeeklyResults {
+	series: Series;
+	/** Newest first. */
+	weeklyResults: WeeklyResultSummary[];
+}
+
+/** One row of a Series Leaderboard. Public, so it carries only the Player's name. */
+export interface SeriesLeaderboardRow {
+	/** Players with equal Points share a rank, and the ranks they fill are skipped: 1, 2, 2, 4. */
+	rank: number;
+	/** The rank as shown: "2", or "T-2" when it's shared. */
+	rankLabel: string;
+	playerId: number;
+	firstName: string;
+	lastName: string;
+	points: number;
+	/** Weekly Results played. */
+	played: number;
+	/** Weekly Results with a place. */
+	cashes: number;
+	/** Weekly Results in 1st place, shared or not. */
+	wins: number;
+}
+
+/** A Series' Points standings, highest Points first. */
+export interface SeriesLeaderboard {
+	series: Series;
+	rows: SeriesLeaderboardRow[];
+}
+
+/** Points for taking part in a Weekly Tournament, cashed or not. */
+const PARTICIPATION_POINTS = 1;
+
+/** The bonus on top of participation, by finishing place. Shared places each get the full bonus. */
+const PLACE_BONUS: Record<number, number> = { 1: 10, 2: 7, 3: 5, 4: 3, 5: 2 };
+
+function points(place: number | null): number {
+	return PARTICIPATION_POINTS + (place === null ? 0 : (PLACE_BONUS[place] ?? 0));
+}
+
+/** A Weekly Result, validated and converted for storage. */
+interface WeeklyResultSettings {
+	weeklyTournamentId: number;
+	date: string;
+	players: { playerId: number; place: number | null }[];
+}
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const NOT_FOUND = 'Weekly Result not found.';
+const PLACE_ERROR = 'Enter a place of 1 or more, or leave it blank for None.';
+
+/** Whether `text` is a real calendar date, "YYYY-MM-DD". */
+function isCalendarDate(text: string): boolean {
+	const match = ISO_DATE.exec(text);
+	if (!match) return false;
+	const [year, month, day] = match.slice(1).map(Number);
+	const date = new Date(Date.UTC(year, month - 1, day));
+	return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** The Weekly Result and Series operations of the card room domain module. */
+export function weeklyResultOperations(db: D1Database) {
+	/**
+	 * Validates a Weekly Result as the Admin entered it. `id` is the Weekly Result being edited,
+	 * or null for a new one.
+	 */
+	async function parseWeeklyResult(
+		id: number | null,
+		fields: WeeklyResultFields,
+		now: Date
+	): Promise<{ ok: true; settings: WeeklyResultSettings } | InvalidWeeklyResult> {
+		const errors: WeeklyResultErrors = {};
+		const placeErrors: Record<number, string> = {};
+
+		const idText = fields.weeklyTournamentId.trim();
+		const weekly = /^\d+$/.test(idText)
+			? await db
+					.prepare(`SELECT id, name FROM weekly_tournaments WHERE id = ?`)
+					.bind(Number(idText))
+					.first<{ id: number; name: string }>()
+			: null;
+		if (!weekly) errors.weeklyTournamentId = 'Choose a Weekly Tournament.';
+
+		const date = fields.date.trim();
+		if (date === '') errors.date = 'Enter the date it was played.';
+		else if (!isCalendarDate(date)) errors.date = 'Enter a date, like 2026-12-13.';
+		else if (date > cardRoomDate(now)) {
+			errors.date = 'That date is in the future. Post a Weekly Result after it’s played.';
+		} else if (weekly) {
+			const taken = await db
+				.prepare(`SELECT 1 FROM weekly_results WHERE weekly_tournament_id = ? AND date = ? AND id IS NOT ?`)
+				.bind(weekly.id, date, id)
+				.first();
+			if (taken) errors.date = `${weekly.name} already has a Weekly Result for this date.`;
+		}
+
+		const playerIds = fields.players.map((p) => p.playerId);
+		const { results: known } = await db
+			.prepare(`SELECT id, first_name, last_name FROM players WHERE id IN (SELECT value FROM json_each(?))`)
+			.bind(JSON.stringify(playerIds))
+			.all<{ id: number; first_name: string; last_name: string }>();
+		const repeated = known.find((p) => playerIds.indexOf(p.id) !== playerIds.lastIndexOf(p.id));
+		const players: WeeklyResultSettings['players'] = [];
+		for (const p of fields.players) {
+			const place = parseCount(p.place);
+			if (place.error) placeErrors[p.playerId] = PLACE_ERROR;
+			else players.push({ playerId: p.playerId, place: place.value });
+		}
+		if (playerIds.length === 0) errors.players = 'Add at least one Player.';
+		else if (known.length < new Set(playerIds).size) errors.players = 'A Player on the list no longer exists.';
+		else if (repeated) errors.players = `${repeated.first_name} ${repeated.last_name} is on the list more than once.`;
+		else if (Object.keys(placeErrors).length > 0) errors.players = 'Please fix the highlighted places.';
+
+		if (Object.keys(errors).length > 0) return { ok: false, errors, placeErrors };
+		return { ok: true, settings: { weeklyTournamentId: weekly!.id, date, players } };
+	}
+
+	return {
+		/**
+		 * The date a new Weekly Result starts with: the most recent day on or before today (in
+		 * Mountain time) that falls on the Weekly Tournament's day of the week. Null if there's no
+		 * such Weekly Tournament.
+		 */
+		async defaultWeeklyResultDate(weeklyTournamentId: number, now: Date): Promise<string | null> {
+			const weekly = await db
+				.prepare(`SELECT day_of_week FROM weekly_tournaments WHERE id = ?`)
+				.bind(weeklyTournamentId)
+				.first<{ day_of_week: number }>();
+			if (!weekly) return null;
+			const today = new Date(`${cardRoomDate(now)}T00:00:00Z`);
+			const daysBack = (today.getUTCDay() - weekly.day_of_week + 7) % 7;
+			today.setUTCDate(today.getUTCDate() - daysBack);
+			return today.toISOString().slice(0, 10);
+		},
+
+		/**
+		 * Posts a new Weekly Result (`id` null) into the current Series, starting the next Series if
+		 * none is current. The whole Player list is written at once.
+		 */
+		async saveWeeklyResult(
+			id: number | null,
+			fields: WeeklyResultFields,
+			now: Date
+		): Promise<SaveWeeklyResultResult> {
+			const parsed = await parseWeeklyResult(id, fields, now);
+			if (!parsed.ok) return parsed;
+			const { weeklyTournamentId, date, players } = parsed.settings;
+
+			const insertPlayers = (weeklyResultId: string, ...bindings: unknown[]) =>
+				players.map((p) =>
+					db
+						.prepare(
+							`INSERT INTO weekly_result_players (weekly_result_id, player_id, place)
+							VALUES (${weeklyResultId}, ?, ?)`
+						)
+						.bind(...bindings, p.playerId, p.place)
+				);
+
+			if (id !== null) {
+				const exists = await db.prepare(`SELECT 1 FROM weekly_results WHERE id = ?`).bind(id).first();
+				if (!exists) return { ok: false, error: NOT_FOUND };
+				// The Series is left alone: an edit never moves a Weekly Result (ADR 0006).
+				await db.batch([
+					db
+						.prepare(`UPDATE weekly_results SET weekly_tournament_id = ?, date = ? WHERE id = ?`)
+						.bind(weeklyTournamentId, date, id),
+					db.prepare(`DELETE FROM weekly_result_players WHERE weekly_result_id = ?`).bind(id),
+					...insertPlayers('?', id)
+				]);
+				return { ok: true, id };
+			}
+
+			const [, inserted] = await db.batch<{ id: number }>([
+				// Start the next Series if none is current.
+				db.prepare(
+					`INSERT INTO series (number)
+					SELECT coalesce((SELECT max(number) FROM series), 0) + 1
+					WHERE NOT EXISTS (SELECT 1 FROM series WHERE ended_at IS NULL)`
+				),
+				db
+					.prepare(
+						`INSERT INTO weekly_results (weekly_tournament_id, date, series_id, created_at)
+						VALUES (?, ?, (SELECT id FROM series WHERE ended_at IS NULL), ?)
+						RETURNING id`
+					)
+					.bind(weeklyTournamentId, date, now.toISOString()),
+				...insertPlayers(
+					`(SELECT id FROM weekly_results WHERE weekly_tournament_id = ? AND date = ?)`,
+					weeklyTournamentId,
+					date
+				)
+			]);
+			return { ok: true, id: inserted.results[0].id };
+		},
+
+		/** Deletes a Weekly Result. A Series left with no Weekly Results is removed too. */
+		async deleteWeeklyResult(id: number): Promise<DeleteWeeklyResultResult> {
+			const [, deleted] = await db.batch([
+				db.prepare(`DELETE FROM weekly_result_players WHERE weekly_result_id = ?`).bind(id),
+				db.prepare(`DELETE FROM weekly_results WHERE id = ?`).bind(id),
+				db.prepare(`DELETE FROM series WHERE id NOT IN (SELECT series_id FROM weekly_results)`)
+			]);
+			return deleted.meta.changes === 1 ? { ok: true } : { ok: false, error: NOT_FOUND };
+		},
+
+		/** A Weekly Result as an Admin edits it, or null if there's none with that ID. */
+		async getWeeklyResult(id: number): Promise<WeeklyResult | null> {
+			const result = await db
+				.prepare(
+					`SELECT r.id, r.date, w.id AS weekly_tournament_id, w.name, s.number AS series_number
+					FROM weekly_results r
+					JOIN weekly_tournaments w ON w.id = r.weekly_tournament_id
+					JOIN series s ON s.id = r.series_id
+					WHERE r.id = ?`
+				)
+				.bind(id)
+				.first<{ id: number; date: string; weekly_tournament_id: number; name: string; series_number: number }>();
+			if (!result) return null;
+
+			const { results: players } = await db
+				.prepare(
+					`SELECT p.id, p.first_name, p.last_name, p.email, p.phone, wp.place,
+						EXISTS (SELECT 1 FROM weekly_result_players o WHERE o.weekly_result_id = wp.weekly_result_id
+							AND o.place = wp.place AND o.player_id <> wp.player_id) AS tied
+					FROM weekly_result_players wp JOIN players p ON p.id = wp.player_id
+					WHERE wp.weekly_result_id = ?
+					ORDER BY wp.place IS NULL, wp.place, p.first_name, p.last_name, p.id`
+				)
+				.bind(id)
+				.all<PlayerRow & { place: number | null; tied: number }>();
+
+			return {
+				id: result.id,
+				weeklyTournament: { id: result.weekly_tournament_id, name: result.name },
+				date: result.date,
+				seriesNumber: result.series_number,
+				players: players.map((row) => ({
+					player: toPlayer(row),
+					place: row.place,
+					placeLabel: row.place === null ? null : placeLabel(row.place, row.tied === 1)
+				}))
+			};
+		},
+
+		/** The current Series' Leaderboard, or null when no Series is current. */
+		async getSeriesLeaderboard(): Promise<SeriesLeaderboard | null> {
+			const series = await db
+				.prepare(`SELECT id, number FROM series WHERE ended_at IS NULL`)
+				.first<{ id: number; number: number }>();
+			if (!series) return null;
+
+			const { results } = await db
+				.prepare(
+					`SELECT p.id, p.first_name, p.last_name, wp.place
+					FROM weekly_result_players wp
+					JOIN weekly_results r ON r.id = wp.weekly_result_id
+					JOIN players p ON p.id = wp.player_id
+					WHERE r.series_id = ?`
+				)
+				.bind(series.id)
+				.all<{ id: number; first_name: string; last_name: string; place: number | null }>();
+
+			const byPlayer = new Map<number, Omit<SeriesLeaderboardRow, 'rank' | 'rankLabel'>>();
+			for (const row of results) {
+				let total = byPlayer.get(row.id);
+				if (!total) {
+					total = { playerId: row.id, firstName: row.first_name, lastName: row.last_name, points: 0, played: 0, cashes: 0, wins: 0 };
+					byPlayer.set(row.id, total);
+				}
+				total.points += points(row.place);
+				total.played += 1;
+				if (row.place !== null) total.cashes += 1;
+				if (row.place === 1) total.wins += 1;
+			}
+
+			const sorted = [...byPlayer.values()].sort(
+				(a, b) =>
+					b.points - a.points ||
+					a.firstName.localeCompare(b.firstName) ||
+					a.lastName.localeCompare(b.lastName) ||
+					a.playerId - b.playerId
+			);
+			const playersWith = new Map<number, number>();
+			for (const total of sorted) playersWith.set(total.points, (playersWith.get(total.points) ?? 0) + 1);
+			// Equal Points share the rank of the first of them, and the ranks they fill are skipped.
+			let rank = 0;
+			const rows = sorted.map((total, index) => {
+				if (index === 0 || sorted[index - 1].points !== total.points) rank = index + 1;
+				const tied = playersWith.get(total.points)! > 1;
+				return { rank, rankLabel: `${tied ? 'T-' : ''}${rank}`, ...total };
+			});
+			return { series: { id: series.id, number: series.number, current: true }, rows };
+		},
+
+		/** Every Weekly Result, grouped by Series, newest Series first and newest Weekly Result first. */
+		async listWeeklyResultsBySeries(): Promise<SeriesWeeklyResults[]> {
+			const { results } = await db
+				.prepare(
+					`SELECT s.id AS series_id, s.number, s.ended_at IS NULL AS current,
+						r.id, r.date, w.id AS weekly_tournament_id, w.name,
+						(SELECT count(*) FROM weekly_result_players p WHERE p.weekly_result_id = r.id) AS players
+					FROM series s
+					JOIN weekly_results r ON r.series_id = s.id
+					JOIN weekly_tournaments w ON w.id = r.weekly_tournament_id
+					ORDER BY s.number DESC, r.date DESC, w.start_time DESC, r.id DESC`
+				)
+				.all<{
+					series_id: number;
+					number: number;
+					current: number;
+					id: number;
+					date: string;
+					weekly_tournament_id: number;
+					name: string;
+					players: number;
+				}>();
+
+			const groups: SeriesWeeklyResults[] = [];
+			for (const row of results) {
+				let group = groups.at(-1);
+				if (group?.series.id !== row.series_id) {
+					group = {
+						series: { id: row.series_id, number: row.number, current: row.current === 1 },
+						weeklyResults: []
+					};
+					groups.push(group);
+				}
+				group.weeklyResults.push({
+					id: row.id,
+					weeklyTournament: { id: row.weekly_tournament_id, name: row.name },
+					date: row.date,
+					players: row.players
+				});
+			}
+			return groups;
+		}
+	};
+}

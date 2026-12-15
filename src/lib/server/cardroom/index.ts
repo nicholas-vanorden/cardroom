@@ -6,6 +6,7 @@ import { publicResultOperations } from './public-results.ts';
 import { registrationOperations } from './registrations.ts';
 import { resultOperations } from './results.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
+import { weeklyResultOperations } from './weekly-results.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
 
 export type { AddPlayerResult, NewPlayerErrors, NewPlayerFields, Player } from './players.ts';
@@ -22,6 +23,7 @@ export type * from './weekly-tournaments.ts';
 export type { CancelState, CancelView } from './cancellations.ts';
 export type * from './public-results.ts';
 export type { Leaderboard, LeaderboardPlayer, LeaderboardRow } from './leaderboard.ts';
+export type * from './weekly-results.ts';
 
 export { renderEmail, type RenderedEmail } from './emails.ts';
 
@@ -246,7 +248,8 @@ export function createCardRoom(db: D1Database) {
 		...publicResultOperations(db),
 		...leaderboardOperations(db),
 		...outboxOperations(db),
-		...cancellationOperations(db)
+		...cancellationOperations(db),
+		...weeklyResultOperations(db)
 	};
 }
 

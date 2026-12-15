@@ -132,8 +132,19 @@ export function weeklyTournaments(db: D1Database) {
 			return { ok: true, weeklyTournament: toWeeklyTournament(row) };
 		},
 
-		/** Deletes a Weekly Tournament. Retiring one comes once Weekly Results exist. */
+		/**
+		 * Deletes a Weekly Tournament. One with Weekly Results is refused, so its Points still count;
+		 * retiring it instead comes later.
+		 */
 		async deleteWeeklyTournament(id: number): Promise<DeleteWeeklyTournamentResult> {
+			const used = await db
+				.prepare(
+					`SELECT name FROM weekly_tournaments w
+					WHERE id = ? AND EXISTS (SELECT 1 FROM weekly_results r WHERE r.weekly_tournament_id = w.id)`
+				)
+				.bind(id)
+				.first<{ name: string }>();
+			if (used) return { ok: false, error: `${used.name} has Weekly Results, so it can’t be deleted.` };
 			const { meta } = await db.prepare(`DELETE FROM weekly_tournaments WHERE id = ?`).bind(id).run();
 			return meta.changes === 1 ? { ok: true } : { ok: false, error: 'Weekly Tournament not found.' };
 		},

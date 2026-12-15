@@ -22,8 +22,12 @@ export const actions: Actions = {
 	},
 
 	delete: async ({ params }) => {
-		const result = await cardRoom().deleteWeeklyTournament(weeklyTournamentIdParam(params.id));
-		if (!result.ok) error(404, result.error);
+		const id = weeklyTournamentIdParam(params.id);
+		const result = await cardRoom().deleteWeeklyTournament(id);
+		if (!result.ok) {
+			if (!(await cardRoom().getWeeklyTournament(id))) error(404, result.error);
+			return fail(400, { deleteError: result.error });
+		}
 		redirect(303, '/admin/weekly');
 	}
 };

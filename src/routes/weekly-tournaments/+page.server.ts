@@ -10,8 +10,10 @@ function reserveSeatContact(): { name: string; number: string } | null {
 }
 
 export const load: PageServerLoad = async () => {
-	return {
-		weeklyTournaments: await cardRoom().listPublicWeeklyTournaments(),
-		contact: reserveSeatContact()
-	};
+	const room = cardRoom();
+	const [weeklyTournaments, leaderboard] = await Promise.all([
+		room.listPublicWeeklyTournaments(),
+		room.getSeriesLeaderboard()
+	]);
+	return { weeklyTournaments, contact: reserveSeatContact(), leaderboard };
 };

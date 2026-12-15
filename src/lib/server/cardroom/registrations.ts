@@ -50,7 +50,7 @@ function parseRegistrationFields(
 const CONFIRMATION_RESEND_INTERVAL_MS = 10 * 60 * 1000;
 
 /** SQL: the number of confirmed Registrations in Tournament `t`. */
-const CONFIRMED_COUNT = `(SELECT COUNT(*) FROM registrations
+export const CONFIRMED_COUNT = `(SELECT COUNT(*) FROM registrations
 	WHERE tournament_id = t.id AND status = 'confirmed')`;
 
 /** SQL: online Registration is open for Tournament `t` at the instant bound to `?`. */
@@ -60,7 +60,7 @@ const REGISTRATION_OPEN = `t.status = 'published' AND ? < t.registration_deadlin
  * SQL for the Waitlist position of the waitlisted Registration `r`: first come, first served,
  * by creation time and then ID.
  */
-const WAITLIST_POSITION = `(SELECT COUNT(*) FROM registrations w
+export const WAITLIST_POSITION = `(SELECT COUNT(*) FROM registrations w
 	WHERE w.tournament_id = r.tournament_id AND w.status = 'waitlisted'
 	AND (w.created_at < r.created_at OR (w.created_at = r.created_at AND w.id <= r.id)))`;
 

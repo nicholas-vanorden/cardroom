@@ -1,3 +1,4 @@
+import { cancellationOperations } from './cancellations.ts';
 import { outboxOperations } from './outbox.ts';
 import { playerOperations } from './players.ts';
 import { registrationOperations } from './registrations.ts';
@@ -16,6 +17,7 @@ export type {
 	TournamentResult
 } from './results.ts';
 export type * from './weekly-tournaments.ts';
+export type { CancelState, CancelView } from './cancellations.ts';
 
 export { renderEmail, type RenderedEmail } from './emails.ts';
 
@@ -237,7 +239,8 @@ export function createCardRoom(db: D1Database) {
 		...registrationOperations(db),
 		...playerOperations(db),
 		...resultOperations(db),
-		...outboxOperations(db)
+		...outboxOperations(db),
+		...cancellationOperations(db)
 	};
 }
 

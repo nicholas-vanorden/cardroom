@@ -48,12 +48,10 @@ async function playTournament(entries: EntryFields[], overrides: Partial<Tournam
 	return draft.tournament.id;
 }
 
-/**
- * Marks a Tournament as a Cancelled Tournament. The domain module has no operation for this yet
- * (it comes with #9), so this sets the status directly.
- */
+/** Cancels a Published Tournament, making it a Cancelled Tournament. */
 async function cancelTournament(id: number) {
-	await env.DB.prepare(`UPDATE tournaments SET status = 'cancelled' WHERE id = ?`).bind(id).run();
+	const cancelled = await createCardRoom(env.DB).cancelTournament(id, posted);
+	if (!cancelled.ok) throw new Error(`expected a Cancelled Tournament, got ${cancelled.error}`);
 }
 
 /** The Leaderboard's rows as [first name, total Payout in cents, cashes, best finish]. */

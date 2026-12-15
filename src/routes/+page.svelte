@@ -18,8 +18,11 @@
 	<ul class="schedule">
 		{#each data.schedule as tournament (tournament.id)}
 			<li>
-				<a href="/tournaments/{tournament.id}">
-					<span class="name">{tournament.name}</span>
+				<a href="/tournaments/{tournament.id}" class:cancelled={tournament.status === 'cancelled'}>
+					<span class="name">
+						{tournament.name}
+						{#if tournament.status === 'cancelled'}<span class="cancelled-label">Cancelled</span>{/if}
+					</span>
 					<span class="when">{formatCardRoomTime(tournament.startsAt)}</span>
 					<span class="buy-in">{formatDollars(tournament.buyInCents)} Buy-in</span>
 				</a>
@@ -51,6 +54,19 @@
 	.name {
 		font-weight: 600;
 		font-size: 1.1rem;
+	}
+	.cancelled .name {
+		text-decoration: line-through;
+	}
+	.cancelled-label {
+		display: inline-block;
+		margin-left: 0.5rem;
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: #fee2e2;
+		color: #991b1b;
+		font-size: 0.8rem;
+		text-decoration: none;
 	}
 	.when,
 	.buy-in {

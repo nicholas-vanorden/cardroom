@@ -1,3 +1,5 @@
+import { EMAIL, type Player } from './players.ts';
+
 /** What a Player enters on the online registration form. */
 export interface RegistrationFields {
 	firstName: string;
@@ -25,9 +27,6 @@ export type RegisterResult =
 	| { outcome: 'invalid'; errors: RegistrationErrors };
 
 export type RegistrationErrors = Partial<Record<keyof RegistrationFields, string>>;
-
-/** Loose on purpose: something@something.something, with no spaces. */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Validates and tidies what a Player entered. Email is matched trimmed and lowercased. */
 function parseRegistrationFields(
@@ -64,16 +63,6 @@ const REGISTRATION_OPEN = `t.status = 'published' AND ? < t.registration_deadlin
 const WAITLIST_POSITION = `(SELECT COUNT(*) FROM registrations w
 	WHERE w.tournament_id = r.tournament_id AND w.status = 'waitlisted'
 	AND (w.created_at < r.created_at OR (w.created_at = r.created_at AND w.id <= r.id)))`;
-
-/** A person known to the Card Room. Has no account (ADR 0003). */
-export interface Player {
-	id: number;
-	firstName: string;
-	lastName: string;
-	/** Trimmed and lowercased. Null for some Players an Admin adds. */
-	email: string | null;
-	phone: string | null;
-}
 
 /** A Registration that isn't cancelled, as an Admin sees it. */
 export interface Registration {

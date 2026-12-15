@@ -1,0 +1,395 @@
+import { env } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { createCardRoom, type EntryFields, type TournamentFields } from './index.ts';
+
+const created = new Date('2026-12-01T18:00:00Z');
+/** 11:00 AM MST on Dec 10, before the Registration Deadline. */
+const beforeDeadline = new Date('2026-12-10T18:00:00Z');
+/** The morning after the Tournament. */
+const afterPlay = new Date('2026-12-18T16:00:00Z');
+
+function tournamentFields(overrides: Partial<TournamentFields> = {}): TournamentFields {
+	return {
+		name: "Thursday Night Hold'em",
+		startsAt: '2026-12-17T19:00',
+		registrationDeadline: '',
+		buyIn: '60',
+		rebuyPrice: '40',
+		rebuyPeriod: 'First 4 levels',
+		addOnPrice: '20',
+		addOnChips: '10000',
+		startingChips: '20000',
+		notes: '',
+		seatLimit: '40',
+		showRegistrantNames: false,
+		countsTowardLeaderboard: true,
+		...overrides
+	};
+}
+
+async function createPublished(overrides: Partial<TournamentFields> = {}) {
+	const room = createCardRoom(env.DB);
+	const result = await room.createTournament(tournamentFields(overrides), created);
+	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
+	await room.publishTournament(result.tournament.id);
+	return result.tournament;
+}
+
+/** Registers a Player online and returns their Player ID. */
+async function registerPlayer(tournamentId: number, firstName: string, lastName: string) {
+	const room = createCardRoom(env.DB);
+	const email = `${firstName}.${lastName}@example.com`.toLowerCase();
+	await room.register(tournamentId, { firstName, lastName, email, phone: '' }, beforeDeadline);
+	const registration = (await room.listRegistrations(tournamentId)).find((r) => r.player.email === email);
+	return registration!.player.id;
+}
+
+/** An Entry that didn't cash, with no Rebuys or Add-on unless overridden. */
+function entry(playerId: number, overrides: Partial<EntryFields> = {}): EntryFields {
+	return { playerId, rebuys: '0', tookAddOn: false, place: '', payout: '', ...overrides };
+}
+
+describe('the results screen', () => {
+	it('starts from the confirmed Registrations, none of them ticked as having played', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ seatLimit: '2' });
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		await registerPlayer(tournament.id, 'Grace', 'Hopper'); // waitlisted
+
+		const sheet = await room.getResultSheet(tournament.id);
+
+		expect(sheet.map((row) => [row.player.id, row.registered, row.entry])).toEqual([
+			[ada, true, null],
+			[alan, true, null]
+		]);
+	});
+});
+
+describe('saving Results', () => {
+	it('records an Entry for each Player who showed up, plus walk-ins, and marks Results as posted', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		await registerPlayer(tournament.id, 'Alan', 'Turing'); // didn't show up
+		const walkIn = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: '' }, afterPlay);
+		if (!walkIn.ok) throw new Error('expected a Player');
+
+		const saved = await room.saveResults(
+			tournament.id,
+			[entry(ada, { rebuys: '2', tookAddOn: true }), entry(walkIn.player.id)],
+			afterPlay
+		);
+
+		expect(saved).toEqual({ ok: true });
+		const result = await room.getResults(tournament.id);
+		expect(result?.postedAt).toBe(afterPlay.toISOString());
+		expect(
+			result?.entries.map((e) => [e.player.firstName, e.rebuys, e.tookAddOn, e.place, e.payoutCents])
+		).toEqual([
+			['Ada', 2, true, null, null],
+			['Grace', 0, false, null, null]
+		]);
+	});
+});
+
+describe('places and Payouts', () => {
+	/** Saves Entries for new walk-ins named after their place in `cashes`, and returns the Result. */
+	async function saveCashes(cashes: Array<[place: string, payout: string]>) {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const entries: EntryFields[] = [];
+		for (const [i, [place, payout]] of cashes.entries()) {
+			const added = await room.addPlayer({ firstName: `Player${i + 1}`, lastName: 'Walkin', email: '' }, afterPlay);
+			if (!added.ok) throw new Error('expected a Player');
+			entries.push(entry(added.player.id, { place, payout }));
+		}
+		const saved = await room.saveResults(tournament.id, entries, afterPlay);
+		expect(saved).toEqual({ ok: true });
+		return (await room.getResults(tournament.id))!;
+	}
+
+	it('lists cashing Entries by place with their Payouts, ahead of those who did not cash', async () => {
+		const result = await saveCashes([
+			['', ''],
+			['2', '300'],
+			['1', '$500.50']
+		]);
+
+		expect(result.entries.map((e) => [e.player.firstName, e.placeLabel, e.payoutCents])).toEqual([
+			['Player3', '1st', 50050],
+			['Player2', '2nd', 30000],
+			['Player1', null, null]
+		]);
+	});
+
+	it('shows equal places as ties: 1st, T-2nd, T-2nd', async () => {
+		const result = await saveCashes([
+			['1', '500'],
+			['2', '250'],
+			['2', '250']
+		]);
+
+		expect(result.entries.map((e) => e.placeLabel)).toEqual(['1st', 'T-2nd', 'T-2nd']);
+	});
+
+	it('shows a three-way Chop as T-1st three times, with no separate Chop flag', async () => {
+		const result = await saveCashes([
+			['1', '400'],
+			['1', '400'],
+			['1', '400']
+		]);
+
+		expect(result.entries.map((e) => e.placeLabel)).toEqual(['T-1st', 'T-1st', 'T-1st']);
+	});
+
+	it('writes places as ordinals', async () => {
+		const result = await saveCashes([
+			['3', '10'],
+			['11', '10'],
+			['12', '10'],
+			['13', '10'],
+			['21', '10'],
+			['22', '10'],
+			['103', '10']
+		]);
+
+		expect(result.entries.map((e) => e.placeLabel)).toEqual(['3rd', '11th', '12th', '13th', '21st', '22nd', '103rd']);
+	});
+});
+
+describe('refusing Results that break the rules', () => {
+	async function setUp() {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		return { room, tournament, ada, alan };
+	}
+
+	it('refuses a place without a Payout, or a Payout without a place, and saves nothing', async () => {
+		const { room, tournament, ada, alan } = await setUp();
+
+		const saved = await room.saveResults(
+			tournament.id,
+			[entry(ada, { place: '1', payout: '' }), entry(alan, { place: '', payout: '100' })],
+			afterPlay
+		);
+
+		expect(saved).toEqual({
+			ok: false,
+			error: 'Please fix the highlighted Entries.',
+			entryErrors: {
+				[ada]: { payout: 'Enter the Payout for this place, or clear the place.' },
+				[alan]: { place: 'Enter the place for this Payout, or clear the Payout.' }
+			}
+		});
+		expect(await room.getResults(tournament.id)).toBeNull();
+	});
+
+	it.each(['0', '-1', '1.5', 'first'])('refuses a place of %j: it must be a positive whole number', async (place) => {
+		const { room, tournament, ada } = await setUp();
+
+		const saved = await room.saveResults(tournament.id, [entry(ada, { place, payout: '100' })], afterPlay);
+
+		expect(saved).toMatchObject({
+			ok: false,
+			entryErrors: { [ada]: { place: 'Enter a whole number greater than zero.' } }
+		});
+	});
+
+	it.each(['-1', '1.5', 'two'])('refuses a Rebuy count of %j: it must be a whole number, 0 or more', async (rebuys) => {
+		const { room, tournament, ada } = await setUp();
+
+		const saved = await room.saveResults(tournament.id, [entry(ada, { rebuys })], afterPlay);
+
+		expect(saved).toMatchObject({
+			ok: false,
+			entryErrors: { [ada]: { rebuys: 'Enter a whole number, 0 or more.' } }
+		});
+	});
+
+	it('reads a blank Rebuy count as none', async () => {
+		const { room, tournament, ada } = await setUp();
+
+		await room.saveResults(tournament.id, [entry(ada, { rebuys: '' })], afterPlay);
+
+		expect((await room.getResults(tournament.id))?.entries.map((e) => e.rebuys)).toEqual([0]);
+	});
+
+	it('refuses a Payout that is not a dollar amount', async () => {
+		const { room, tournament, ada } = await setUp();
+
+		const saved = await room.saveResults(tournament.id, [entry(ada, { place: '1', payout: 'lots' })], afterPlay);
+
+		expect(saved).toMatchObject({
+			ok: false,
+			entryErrors: { [ada]: { payout: 'Enter a dollar amount, like 60 or 60.50.' } }
+		});
+	});
+
+	it('refuses a second Entry for the same Player: a Player has at most one Entry per Tournament', async () => {
+		const { room, tournament, ada } = await setUp();
+
+		const saved = await room.saveResults(tournament.id, [entry(ada), entry(ada, { rebuys: '1' })], afterPlay);
+
+		expect(saved).toEqual({ ok: false, error: 'Ada Lovelace has more than one Entry.', entryErrors: {} });
+		expect(await room.getResults(tournament.id)).toBeNull();
+	});
+
+	it('refuses an Entry for a Player the Card Room does not know', async () => {
+		const { room, tournament } = await setUp();
+
+		const saved = await room.saveResults(tournament.id, [entry(999_999)], afterPlay);
+
+		expect(saved).toEqual({ ok: false, error: 'A Player on the list no longer exists.', entryErrors: {} });
+	});
+
+	it('refuses Results for a Draft, which has not been played', async () => {
+		const room = createCardRoom(env.DB);
+		const draft = await room.createTournament(tournamentFields(), created);
+		if (!draft.ok) throw new Error('expected a draft');
+		const walkIn = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: '' }, afterPlay);
+		if (!walkIn.ok) throw new Error('expected a Player');
+
+		const saved = await room.saveResults(draft.tournament.id, [entry(walkIn.player.id)], afterPlay);
+
+		expect(saved).toEqual({ ok: false, error: 'A Draft has not been played, so it cannot have Results.', entryErrors: {} });
+		expect(await room.getResults(draft.tournament.id)).toBeNull();
+	});
+});
+
+describe('editing and removing Results', () => {
+	const nextWeek = new Date('2026-12-25T16:00:00Z');
+
+	it('re-saving replaces the full set of Entries, and Results stay posted as of the first save', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		await room.saveResults(tournament.id, [entry(ada, { place: '1', payout: '500' }), entry(alan)], afterPlay);
+
+		const saved = await room.saveResults(tournament.id, [entry(alan, { rebuys: '1', place: '1', payout: '450' })], nextWeek);
+
+		expect(saved).toEqual({ ok: true });
+		const result = await room.getResults(tournament.id);
+		expect(result?.postedAt).toBe(afterPlay.toISOString());
+		expect(result?.entries.map((e) => [e.player.firstName, e.rebuys, e.placeLabel, e.payoutCents])).toEqual([
+			['Alan', 1, '1st', 45000]
+		]);
+	});
+
+	it('shows saved Entries on the results screen, ticked, alongside confirmed Registrations that have none', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		const walkIn = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: '' }, afterPlay);
+		if (!walkIn.ok) throw new Error('expected a Player');
+		await room.saveResults(tournament.id, [entry(walkIn.player.id, { place: '1', payout: '500' }), entry(ada)], afterPlay);
+
+		const sheet = await room.getResultSheet(tournament.id);
+
+		expect(sheet.map((row) => [row.player.id, row.registered, row.entry?.placeLabel])).toEqual([
+			[walkIn.player.id, false, '1st'],
+			[ada, true, null],
+			[alan, true, undefined]
+		]);
+	});
+
+	it('removing Results deletes the Entries and un-posts them, leaving the confirmed Registrations', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		await room.saveResults(tournament.id, [entry(ada, { place: '1', payout: '500' })], afterPlay);
+
+		await room.removeResults(tournament.id);
+
+		expect(await room.getResults(tournament.id)).toBeNull();
+		expect((await room.getResultSheet(tournament.id)).map((row) => [row.player.id, row.entry])).toEqual([[ada, null]]);
+	});
+
+	it('posts Results again after they were removed, as of the new save', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		await room.saveResults(tournament.id, [entry(ada)], afterPlay);
+		await room.removeResults(tournament.id);
+
+		await room.saveResults(tournament.id, [entry(ada)], nextWeek);
+
+		expect((await room.getResults(tournament.id))?.postedAt).toBe(nextWeek.toISOString());
+	});
+});
+
+describe('totals and the Prize Pool', () => {
+	it('counts Entries, Buy-ins (Entries + Rebuys), Rebuys and Add-ons, with dollar totals at the Tournament prices', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ buyIn: '60', rebuyPrice: '40', addOnPrice: '20' });
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		const grace = await registerPlayer(tournament.id, 'Grace', 'Hopper');
+
+		await room.saveResults(
+			tournament.id,
+			[
+				entry(ada, { rebuys: '2', tookAddOn: true, place: '1', payout: '300' }),
+				entry(alan, { rebuys: '1', tookAddOn: true, place: '2', payout: '150.50' }),
+				entry(grace)
+			],
+			afterPlay
+		);
+
+		expect((await room.getResults(tournament.id))?.totals).toEqual({
+			entries: 3,
+			rebuys: 3,
+			buyIns: 6,
+			addOns: 2,
+			entriesCents: 18000,
+			rebuysCents: 12000,
+			buyInsCents: 30000,
+			addOnsCents: 4000,
+			prizePoolCents: 45050
+		});
+	});
+
+	it('has a Prize Pool of the sum of the Payouts, including tied ones', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		const grace = await registerPlayer(tournament.id, 'Grace', 'Hopper');
+
+		await room.saveResults(
+			tournament.id,
+			[
+				entry(ada, { place: '1', payout: '333.33' }),
+				entry(alan, { place: '1', payout: '333.33' }),
+				entry(grace, { place: '1', payout: '333.34' })
+			],
+			afterPlay
+		);
+
+		expect((await room.getResults(tournament.id))?.totals.prizePoolCents).toBe(100000);
+	});
+
+	it('totals nothing for Rebuys and Add-ons when the Tournament offered none', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ buyIn: '25', rebuyPrice: '', rebuyPeriod: '', addOnPrice: '', addOnChips: '' });
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+
+		await room.saveResults(tournament.id, [entry(ada)], afterPlay);
+
+		expect((await room.getResults(tournament.id))?.totals).toEqual({
+			entries: 1,
+			rebuys: 0,
+			buyIns: 1,
+			addOns: 0,
+			entriesCents: 2500,
+			rebuysCents: 0,
+			buyInsCents: 2500,
+			addOnsCents: 0,
+			prizePoolCents: 0
+		});
+	});
+});

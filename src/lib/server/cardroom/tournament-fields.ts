@@ -30,7 +30,7 @@ const COUNT_ERROR = 'Enter a whole number greater than zero.';
 type Parsed<T> = { value: T | null; error?: string };
 
 /** Dollars ("60", "$60.50", "1,000") to cents. Blank is null. */
-function parseDollars(text: string): Parsed<number> {
+export function parseDollars(text: string): Parsed<number> {
 	const cleaned = text.trim().replace(/^\$/, '').replaceAll(',', '');
 	if (cleaned === '') return { value: null };
 	if (!MONEY.test(cleaned)) return { value: null, error: MONEY_ERROR };
@@ -39,7 +39,7 @@ function parseDollars(text: string): Parsed<number> {
 }
 
 /** A positive whole number ("20000" or "20,000"). Blank is null. */
-function parseCount(text: string): Parsed<number> {
+export function parseCount(text: string): Parsed<number> {
 	const cleaned = text.trim().replaceAll(',', '');
 	if (cleaned === '') return { value: null };
 	if (!WHOLE_NUMBER.test(cleaned) || Number(cleaned) === 0) return { value: null, error: COUNT_ERROR };

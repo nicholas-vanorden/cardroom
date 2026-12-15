@@ -26,7 +26,7 @@ Website for a single poker card room in Eureka, Montana. It publishes the tourna
 - Post and edit results. The results screen starts from the confirmed registrations; the admin ticks off who showed up, adds walk-ins, and records each player's rebuy count and whether they took the add-on, plus a place and payout for those who cashed.
 - Merge duplicate player records.
 - Choose per tournament whether it counts toward the leaderboard.
-- Add, edit, and delete Weekly Tournaments (name, day of the week, start time, and an optional note) under `/admin/weekly`.
+- Add, edit, and remove Weekly Tournaments (name, day of the week, start time, and an optional note) under `/admin/weekly`. Removing one that has Weekly Results retires it instead of deleting it: it leaves the public page and takes no new Weekly Results, but its Points still count, and it can be restored.
 
 Buy-in, rebuy, and add-on totals are visible to admins only.
 

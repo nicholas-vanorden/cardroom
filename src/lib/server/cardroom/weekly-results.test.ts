@@ -509,17 +509,154 @@ describe('the default date for a Weekly Result', () => {
 	});
 });
 
-describe('deleting a Weekly Tournament that has Weekly Results', () => {
-	it('is refused, so its Points still count', async () => {
+describe('removing a Weekly Tournament that has Weekly Results', () => {
+	it('retires it rather than deleting it, and the Admin list still shows it, marked Retired', async () => {
 		const room = createCardRoom(env.DB);
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 		await post(sunday.id, '2026-12-13', [played(ada.id)]);
 
-		expect(await room.deleteWeeklyTournament(sunday.id)).toEqual({
-			ok: false,
-			error: 'Sunday Noon has Weekly Results, so it can’t be deleted.'
+		expect(await room.removeWeeklyTournament(sunday.id)).toEqual({
+			ok: true,
+			removed: 'retired',
+			name: 'Sunday Noon'
 		});
-		expect(await room.getWeeklyTournament(sunday.id)).toEqual(sunday);
+		expect(await room.listWeeklyTournaments()).toEqual([{ ...sunday, retired: true }]);
+	});
+
+	it('leaves it off the public listing', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const monday = await addWeeklyTournament('Monday Evening', '1');
+		const ada = await addPlayer('Ada', 'Lovelace');
+		await post(sunday.id, '2026-12-13', [played(ada.id)]);
+
+		await room.removeWeeklyTournament(sunday.id);
+
+		expect(await room.listPublicWeeklyTournaments()).toEqual([monday]);
+	});
+
+	it('leaves it out of the choices for a new Weekly Result, but keeps it for editing its own', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const monday = await addWeeklyTournament('Monday Evening', '1');
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const sundayResult = await post(sunday.id, '2026-12-13', [played(ada.id)]);
+		const mondayResult = await post(monday.id, '2026-12-14', [played(ada.id)]);
+
+		await room.removeWeeklyTournament(sunday.id);
+
+		const retiredSunday = { ...sunday, retired: true };
+		expect(await room.listWeeklyTournamentChoices(null)).toEqual([monday]);
+		expect(await room.listWeeklyTournamentChoices(mondayResult)).toEqual([monday]);
+		expect(await room.listWeeklyTournamentChoices(sundayResult)).toEqual([retiredSunday, monday]);
+	});
+
+	it('takes no new Weekly Results', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		await post(sunday.id, '2026-12-06', [played(ada.id)]);
+		await room.removeWeeklyTournament(sunday.id);
+
+		const result = await room.saveWeeklyResult(null, fields(sunday.id, '2026-12-13', [played(ada.id)]), now);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: { weeklyTournamentId: 'Sunday Noon is Retired. Restore it to post Weekly Results for it.' },
+			placeErrors: {}
+		});
+		expect((await room.listWeeklyResultsBySeries())[0].weeklyResults).toHaveLength(1);
+	});
+
+	it('keeps its Weekly Results’ Points on the Series Leaderboard', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		await post(sunday.id, '2026-12-13', [played(ada.id, '1'), played(alan.id)]);
+
+		await room.removeWeeklyTournament(sunday.id);
+
+		const board = await room.getSeriesLeaderboard();
+		expect(board!.rows.map((r) => [r.firstName, r.points, r.wins])).toEqual([
+			['Ada', 11, 1],
+			['Alan', 1, 0]
+		]);
+	});
+
+	it('lets its Weekly Results still be edited', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		const id = await post(sunday.id, '2026-12-13', [played(ada.id)]);
+		await room.removeWeeklyTournament(sunday.id);
+
+		const result = await room.saveWeeklyResult(
+			id,
+			fields(sunday.id, '2026-12-06', [played(ada.id, '2'), played(alan.id, '1')]),
+			now
+		);
+
+		expect(result).toEqual({ ok: true, id });
+		const edited = await room.getWeeklyResult(id);
+		expect(edited!.date).toBe('2026-12-06');
+		expect(edited!.players.map((p) => [p.player.firstName, p.place])).toEqual([
+			['Alan', 1],
+			['Ada', 2]
+		]);
+	});
+
+	it('refuses moving another Weekly Result to it', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const monday = await addWeeklyTournament('Monday Evening', '1');
+		const ada = await addPlayer('Ada', 'Lovelace');
+		await post(sunday.id, '2026-12-13', [played(ada.id)]);
+		const mondayResult = await post(monday.id, '2026-12-14', [played(ada.id)]);
+		await room.removeWeeklyTournament(sunday.id);
+
+		const result = await room.saveWeeklyResult(mondayResult, fields(sunday.id, '2026-12-06', [played(ada.id)]), now);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: { weeklyTournamentId: 'Sunday Noon is Retired. Restore it to post Weekly Results for it.' },
+			placeErrors: {}
+		});
+	});
+});
+
+describe('restoring a Retired Weekly Tournament', () => {
+	it('puts it back on the public listing, open to new Weekly Results, with its history kept', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		await post(sunday.id, '2026-12-06', [played(ada.id, '1')]);
+		await room.removeWeeklyTournament(sunday.id);
+
+		expect(await room.restoreWeeklyTournament(sunday.id)).toEqual({ ok: true });
+
+		expect(await room.listWeeklyTournaments()).toEqual([sunday]);
+		expect(await room.listPublicWeeklyTournaments()).toEqual([sunday]);
+		await post(sunday.id, '2026-12-13', [played(ada.id)]);
+		const board = await room.getSeriesLeaderboard();
+		expect(board!.rows.map((r) => [r.firstName, r.points, r.played])).toEqual([['Ada', 12, 2]]);
+	});
+
+	it('refuses a Weekly Tournament that is not Retired', async () => {
+		const sunday = await addWeeklyTournament();
+
+		expect(await createCardRoom(env.DB).restoreWeeklyTournament(sunday.id)).toEqual({
+			ok: false,
+			error: 'Sunday Noon isn’t Retired.'
+		});
+	});
+
+	it('refuses a Weekly Tournament that does not exist', async () => {
+		expect(await createCardRoom(env.DB).restoreWeeklyTournament(999)).toEqual({
+			ok: false,
+			error: 'Weekly Tournament not found.'
+		});
 	});
 });

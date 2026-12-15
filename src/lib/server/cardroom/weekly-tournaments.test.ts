@@ -30,7 +30,7 @@ describe('adding a Weekly Tournament', () => {
 		const list = await createCardRoom(env.DB).listWeeklyTournaments();
 
 		expect(list).toEqual([
-			{ id: added.id, name: 'Monday Bounty', dayOfWeek: 1, startTime: '17:00', note: '$5 bounties.' }
+			{ id: added.id, name: 'Monday Bounty', dayOfWeek: 1, startTime: '17:00', note: '$5 bounties.', retired: false }
 		]);
 	});
 
@@ -91,7 +91,8 @@ describe('editing a Weekly Tournament', () => {
 			name: 'Saturday Deepstack',
 			dayOfWeek: 6,
 			startTime: '18:30',
-			note: 'Deeper stacks.'
+			note: 'Deeper stacks.',
+			retired: false
 		};
 		expect(result).toEqual({ ok: true, weeklyTournament: expected });
 		expect(await room.getWeeklyTournament(added.id)).toEqual(expected);
@@ -117,21 +118,21 @@ describe('editing a Weekly Tournament', () => {
 	});
 });
 
-describe('deleting a Weekly Tournament', () => {
+describe('removing a Weekly Tournament that has no Weekly Results', () => {
 	it('deletes it from the Admin list and the public listing', async () => {
 		const room = createCardRoom(env.DB);
 		const doomed = await addWeeklyTournament({ name: 'Doomed' });
 		await addWeeklyTournament({ name: 'Kept' });
 
-		expect(await room.deleteWeeklyTournament(doomed.id)).toEqual({ ok: true });
+		expect(await room.removeWeeklyTournament(doomed.id)).toEqual({ ok: true, removed: 'deleted', name: 'Doomed' });
 
 		expect((await room.listWeeklyTournaments()).map((w) => w.name)).toEqual(['Kept']);
 		expect((await room.listPublicWeeklyTournaments()).map((w) => w.name)).toEqual(['Kept']);
 		expect(await room.getWeeklyTournament(doomed.id)).toBeNull();
 	});
 
-	it('refuses to delete a Weekly Tournament that does not exist', async () => {
-		expect(await createCardRoom(env.DB).deleteWeeklyTournament(999)).toEqual({
+	it('refuses to remove a Weekly Tournament that does not exist', async () => {
+		expect(await createCardRoom(env.DB).removeWeeklyTournament(999)).toEqual({
 			ok: false,
 			error: 'Weekly Tournament not found.'
 		});
@@ -164,7 +165,7 @@ describe('public Weekly Tournaments listing', () => {
 		});
 
 		expect(await createCardRoom(env.DB).listPublicWeeklyTournaments()).toEqual([
-			{ id: added.id, name: 'Sunday Noon', dayOfWeek: 0, startTime: '12:00', note: 'Doors open at 11:30.' }
+			{ id: added.id, name: 'Sunday Noon', dayOfWeek: 0, startTime: '12:00', note: 'Doors open at 11:30.', retired: false }
 		]);
 	});
 });

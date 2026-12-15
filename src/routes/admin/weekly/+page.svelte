@@ -9,6 +9,15 @@
 	<title>Admin · Weekly Tournaments</title>
 </svelte:head>
 
+{#if data.retired}
+	<p class="notice" role="status">
+		{data.retired} has Weekly Results, so it was retired rather than deleted. Its Points still count,
+		and you can restore it.
+	</p>
+{:else if data.deleted}
+	<p class="notice" role="status">{data.deleted} was deleted.</p>
+{/if}
+
 <div class="heading">
 	<h1>Weekly Tournaments</h1>
 	<a class="button" href="/admin/weekly/new">New Weekly Tournament</a>
@@ -19,15 +28,22 @@
 {:else}
 	<table>
 		<thead>
-			<tr><th>Name</th><th>Day</th><th>Start (Mountain time)</th><th>Note</th></tr>
+			<tr><th>Name</th><th>Day</th><th>Start (Mountain time)</th><th>Note</th><th></th></tr>
 		</thead>
 		<tbody>
 			{#each data.weeklyTournaments as weekly (weekly.id)}
-				<tr>
+				<tr class:retired={weekly.retired}>
 					<td><a href="/admin/weekly/{weekly.id}">{weekly.name}</a></td>
 					<td>{DAYS_OF_WEEK[weekly.dayOfWeek]}</td>
 					<td>{formatWallClockTime(weekly.startTime)}</td>
 					<td>{weekly.note}</td>
+					<td>
+						{#if weekly.retired}
+							<form method="POST" action="/admin/weekly/{weekly.id}?/restore">
+								Retired <button type="submit">Restore</button>
+							</form>
+						{/if}
+					</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -36,7 +52,7 @@
 
 <div class="heading results-heading">
 	<h2>Weekly Results</h2>
-	{#if data.weeklyTournaments.length > 0}
+	{#if data.weeklyTournaments.some((weekly) => !weekly.retired)}
 		<a class="button" href="/admin/weekly/results/new">Post a Weekly Result</a>
 	{/if}
 </div>
@@ -76,6 +92,15 @@
 	.heading h1,
 	.heading h2 {
 		margin: 0;
+	}
+	.notice {
+		padding: 0.75rem 1rem;
+		border: 1px solid #bbf7d0;
+		border-radius: 0.5rem;
+		background: #f0fdf4;
+	}
+	tr.retired td {
+		color: #71717a;
 	}
 	.results-heading {
 		margin-top: 2rem;

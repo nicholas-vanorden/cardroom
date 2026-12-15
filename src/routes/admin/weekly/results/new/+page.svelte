@@ -13,7 +13,7 @@
 <h1>Post a Weekly Result</h1>
 
 {#if data.weeklyTournaments.length === 0}
-	<p>Add a Weekly Tournament first.</p>
+	<p>Add a Weekly Tournament first, or restore a Retired one.</p>
 {:else}
 	<p>It goes into the current Series, or starts Series 1 if there's none yet.</p>
 	<WeeklyResultForm

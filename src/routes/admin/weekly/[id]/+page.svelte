@@ -4,8 +4,11 @@
 
 	let { data, form }: PageProps = $props();
 
-	function confirmDelete(event: SubmitEvent) {
-		if (!confirm(`Delete ${data.weekly.name}? This can't be undone.`)) event.preventDefault();
+	function confirmRemove(event: SubmitEvent) {
+		const question =
+			`Remove ${data.weekly.name}? If it has Weekly Results it's retired, so its Points still count ` +
+			`and it can be restored. Otherwise it's deleted, which can't be undone.`;
+		if (!confirm(question)) event.preventDefault();
 	}
 </script>
 
@@ -13,7 +16,7 @@
 	<title>Admin · {data.weekly.name}</title>
 </svelte:head>
 
-<h1>{data.weekly.name}</h1>
+<h1>{data.weekly.name}{#if data.weekly.retired} <small class="retired">Retired</small>{/if}</h1>
 
 <WeeklyTournamentForm
 	values={form?.values ?? data.values}
@@ -21,17 +24,33 @@
 	submitLabel="Save changes"
 />
 
-<form method="POST" action="?/delete" class="delete" onsubmit={confirmDelete}>
-	{#if form?.deleteError}
-		<p class="error" role="alert">{form.deleteError}</p>
-	{:else}
-		<p>Deleting removes this Weekly Tournament from the public page.</p>
-	{/if}
-	<button type="submit">Delete</button>
-</form>
+{#if data.weekly.retired}
+	<form method="POST" action="?/restore" class="restore">
+		{#if form?.restoreError}
+			<p class="error" role="alert">{form.restoreError}</p>
+		{:else}
+			<p>Retired: it's off the public page and takes no new Weekly Results. Its past Points still count.</p>
+		{/if}
+		<button type="submit">Restore</button>
+	</form>
+{:else}
+	<form method="POST" action="?/remove" class="remove" onsubmit={confirmRemove}>
+		<p>
+			Removing takes it off the public page. If it has Weekly Results it's retired, so its Points
+			still count; otherwise it's deleted.
+		</p>
+		<button type="submit">Remove</button>
+	</form>
+{/if}
 
 <style>
-	.delete {
+	.retired {
+		font-size: 0.875rem;
+		font-weight: normal;
+		color: #71717a;
+	}
+	.remove,
+	.restore {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -43,13 +62,18 @@
 		border-radius: 0.5rem;
 		background: white;
 	}
-	.delete p {
+	.restore {
+		border-color: #bbf7d0;
+	}
+	.remove p,
+	.restore p {
 		margin: 0;
 	}
-	.delete .error {
+	.restore .error {
 		color: #991b1b;
 	}
-	.delete button {
+	.remove button,
+	.restore button {
 		font: inherit;
 		padding: 0.5rem 1.25rem;
 		border: 0;
@@ -57,5 +81,8 @@
 		background: #b91c1c;
 		color: white;
 		cursor: pointer;
+	}
+	.restore button {
+		background: #14532d;
 	}
 </style>

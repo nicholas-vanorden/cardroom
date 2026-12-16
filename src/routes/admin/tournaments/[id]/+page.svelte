@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdminRegistrations from '#lib/components/AdminRegistrations.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import TournamentDetails from '#lib/components/TournamentDetails.svelte';
 	import type { PageProps } from './$types';
@@ -59,6 +60,13 @@
 		{tournament.countsTowardLeaderboard ? 'Counts' : 'Does not count'} toward the Leaderboard.
 	</li>
 </ul>
+
+<AdminRegistrations
+	{tournament}
+	registrations={data.registrations}
+	message={form?.registrations}
+	newRegistrant={form?.newRegistrant}
+/>
 
 <h2>Actions</h2>
 

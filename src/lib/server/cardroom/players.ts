@@ -69,7 +69,7 @@ interface PlayerDetails {
 }
 
 /** Validates and tidies a Player's details as an Admin entered them. Email and phone are optional. */
-function parseDetails(fields: PlayerFields): { ok: true; details: PlayerDetails } | { ok: false; errors: PlayerErrors } {
+export function parseDetails(fields: PlayerFields): { ok: true; details: PlayerDetails } | { ok: false; errors: PlayerErrors } {
 	const firstName = fields.firstName.trim();
 	const lastName = fields.lastName.trim();
 	const email = fields.email.trim().toLowerCase() || null;

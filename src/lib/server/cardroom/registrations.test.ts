@@ -230,6 +230,18 @@ describe('matching Players by email', () => {
 		});
 	});
 
+	it('keeps the Player\'s saved phone when a later Registration leaves it blank', async () => {
+		const room = createCardRoom(env.DB);
+		const first = await createPublished({ name: 'First' });
+		const second = await createPublished({ name: 'Second' });
+		await room.register(first.id, player({ email: 'ada@example.com', phone: '406-555-0100' }), beforeDeadline);
+
+		await room.register(second.id, player({ email: 'ada@example.com', phone: '' }), beforeDeadline);
+
+		const [inSecond] = await room.listRegistrations(second.id);
+		expect(inSecond.player.phone).toBe('406-555-0100');
+	});
+
 	it('creates a separate Player for a different email', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();

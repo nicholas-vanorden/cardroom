@@ -46,7 +46,7 @@ type RegistrationMatch = { cancelToken: string } | { id: number };
  * A promoted Player without an email address (a phone-in) is moved up but not emailed.
  * The last statement is the cancellation itself.
  */
-function cancellationStatements(
+export function cancellationStatements(
 	db: D1Database,
 	match: RegistrationMatch,
 	now: string,

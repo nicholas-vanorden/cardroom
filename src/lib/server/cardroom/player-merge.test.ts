@@ -19,6 +19,9 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 		rebuyPeriod: '',
 		addOnPrice: '',
 		addOnChips: '',
+		dealerAppreciationPrice: '',
+		dealerAppreciationChips: '',
+		dealerAppreciationWithRebuys: false,
 		startingChips: '20000',
 		notes: '',
 		seatLimit: '40',
@@ -66,7 +69,15 @@ async function cancelToken(email: string) {
 
 /** A cashing Entry (place and Payout in dollars), or one that didn't cash when place is blank. */
 function entry(playerId: number, place = '', payout = ''): EntryFields {
-	return { playerId, rebuys: '0', tookAddOn: false, place, payout };
+	return {
+		playerId,
+		rebuys: '0',
+		tookAddOn: false,
+		paidDealerAppreciation: false,
+		dealerAppreciationRebuys: '0',
+		place,
+		payout
+	};
 }
 
 async function postResults(tournamentId: number, entries: EntryFields[]) {

@@ -29,7 +29,7 @@ The price a **Player** pays, in person at the **Card Room**, to enter a **Tourna
 _Avoid_: Entry fee
 
 **Dealer Appreciation**:
-An optional extra amount (often $20) a **Player** can pay along with the **Buy-in**, and sometimes with a **Rebuy**, in exchange for extra chips. It goes to the dealers, not the **Prize Pool**.
+An optional extra amount (often $20) a **Player** can pay along with the **Buy-in**, and sometimes with a **Rebuy**, in exchange for extra chips. Each **Tournament** sets whether it's offered, its price and chips, and whether it's also offered with Rebuys. It goes to the dealers, not the **Prize Pool**.
 _Avoid_: Dealer add-on, tip, toke
 
 **Rebuy**:
@@ -59,7 +59,7 @@ _Avoid_: Deleted, called off
 ### Results
 
 **Entry**:
-A **Player**'s actual participation in a played **Tournament**: how many times they bought in, whether they took the **Add-on**, and their finishing place and **Payout** if they cashed. A **Registration** that never shows up has no Entry, and a walk-in has an Entry without a Registration.
+A **Player**'s actual participation in a played **Tournament**: how many times they bought in, whether they took the **Add-on**, whether they paid **Dealer Appreciation** with the **Buy-in** and with how many of their **Rebuys**, and their finishing place and **Payout** if they cashed. A **Registration** that never shows up has no Entry, and a walk-in has an Entry without a Registration.
 _Avoid_: Participant, seat, registration
 
 **Result**:

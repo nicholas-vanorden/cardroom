@@ -19,6 +19,9 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 		rebuyPeriod: 'First 4 levels',
 		addOnPrice: '20',
 		addOnChips: '10000',
+		dealerAppreciationPrice: '20',
+		dealerAppreciationChips: '5000',
+		dealerAppreciationWithRebuys: true,
 		startingChips: '20000',
 		notes: '',
 		seatLimit: '40',
@@ -45,9 +48,18 @@ async function registerPlayer(tournamentId: number, firstName: string, lastName:
 	return registration!.player.id;
 }
 
-/** An Entry that didn't cash, with no Rebuys or Add-on unless overridden. */
+/** An Entry that didn't cash, with no Rebuys, Add-on or Dealer Appreciation unless overridden. */
 function entry(playerId: number, overrides: Partial<EntryFields> = {}): EntryFields {
-	return { playerId, rebuys: '0', tookAddOn: false, place: '', payout: '', ...overrides };
+	return {
+		playerId,
+		rebuys: '0',
+		tookAddOn: false,
+		paidDealerAppreciation: false,
+		dealerAppreciationRebuys: '0',
+		place: '',
+		payout: '',
+		...overrides
+	};
 }
 
 describe('the results screen', () => {
@@ -92,6 +104,81 @@ describe('saving Results', () => {
 			['Grace', 0, false, null, null]
 		]);
 	});
+});
+
+describe('Dealer Appreciation on Entries', () => {
+	it('records whether each Entry paid Dealer Appreciation with the Buy-in, and with how many Rebuys', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		const grace = await registerPlayer(tournament.id, 'Grace', 'Hopper');
+
+		const saved = await room.saveResults(
+			tournament.id,
+			[
+				entry(ada, { rebuys: '3', paidDealerAppreciation: true, dealerAppreciationRebuys: '2' }),
+				entry(alan, { rebuys: '1', paidDealerAppreciation: false, dealerAppreciationRebuys: '1' }),
+				entry(grace, { paidDealerAppreciation: true, dealerAppreciationRebuys: '' })
+			],
+			afterPlay
+		);
+
+		expect(saved).toEqual({ ok: true });
+		const result = await room.getResults(tournament.id);
+		expect(
+			result?.entries.map((e) => [e.player.firstName, e.rebuys, e.paidDealerAppreciation, e.dealerAppreciationRebuys])
+		).toEqual([
+			['Ada', 3, true, 2],
+			['Alan', 1, false, 1],
+			['Grace', 0, true, 0]
+		]);
+		const sheet = await room.getResultSheet(tournament.id);
+		expect(sheet.map((row) => [row.player.firstName, row.entry?.paidDealerAppreciation])).toEqual([
+			['Ada', true],
+			['Alan', false],
+			['Grace', true]
+		]);
+	});
+
+	it('refuses Dealer Appreciation with more Rebuys than the Entry made, and saves nothing', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+
+		const saved = await room.saveResults(
+			tournament.id,
+			[entry(ada, { rebuys: '2', dealerAppreciationRebuys: '3' }), entry(alan, { rebuys: '0', dealerAppreciationRebuys: '1' })],
+			afterPlay
+		);
+
+		expect(saved).toEqual({
+			ok: false,
+			error: 'Please fix the highlighted Entries.',
+			entryErrors: {
+				[ada]: { dealerAppreciationRebuys: 'Enter no more than the Rebuy count.' },
+				[alan]: { dealerAppreciationRebuys: 'Enter no more than the Rebuy count.' }
+			}
+		});
+		expect(await room.getResults(tournament.id)).toBeNull();
+	});
+
+	it.each(['-1', '1.5', 'one'])(
+		'refuses a Dealer Appreciation Rebuy count of %j: it must be a whole number, 0 or more',
+		async (dealerAppreciationRebuys) => {
+			const room = createCardRoom(env.DB);
+			const tournament = await createPublished();
+			const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+
+			const saved = await room.saveResults(tournament.id, [entry(ada, { rebuys: '2', dealerAppreciationRebuys })], afterPlay);
+
+			expect(saved).toMatchObject({
+				ok: false,
+				entryErrors: { [ada]: { dealerAppreciationRebuys: 'Enter a whole number, 0 or more.' } }
+			});
+		}
+	);
 });
 
 describe('places and Payouts', () => {
@@ -362,10 +449,12 @@ describe('totals and the Prize Pool', () => {
 			rebuys: 3,
 			buyIns: 6,
 			addOns: 2,
+			dealerAppreciations: 0,
 			entriesCents: 18000,
 			rebuysCents: 12000,
 			buyInsCents: 30000,
 			addOnsCents: 4000,
+			dealerAppreciationCents: 0,
 			prizePoolCents: 45050
 		});
 	});
@@ -390,9 +479,19 @@ describe('totals and the Prize Pool', () => {
 		expect((await room.getResults(tournament.id))?.totals.prizePoolCents).toBe(100000);
 	});
 
-	it('totals nothing for Rebuys and Add-ons when the Tournament offered none', async () => {
+	it('totals nothing for Rebuys, Add-ons and Dealer Appreciation when the Tournament offered none', async () => {
 		const room = createCardRoom(env.DB);
-		const tournament = await createPublished({ buyIn: '25', rebuyPrice: '', rebuyChips: '', rebuyPeriod: '', addOnPrice: '', addOnChips: '' });
+		const tournament = await createPublished({
+			buyIn: '25',
+			rebuyPrice: '',
+			rebuyChips: '',
+			rebuyPeriod: '',
+			addOnPrice: '',
+			addOnChips: '',
+			dealerAppreciationPrice: '',
+			dealerAppreciationChips: '',
+			dealerAppreciationWithRebuys: false
+		});
 		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
 
 		await room.saveResults(tournament.id, [entry(ada)], afterPlay);
@@ -402,11 +501,53 @@ describe('totals and the Prize Pool', () => {
 			rebuys: 0,
 			buyIns: 1,
 			addOns: 0,
+			dealerAppreciations: 0,
 			entriesCents: 2500,
 			rebuysCents: 0,
 			buyInsCents: 2500,
 			addOnsCents: 0,
+			dealerAppreciationCents: 0,
 			prizePoolCents: 0
+		});
+	});
+
+	it('totals Dealer Appreciation payments on their own, outside the Buy-ins and the Prize Pool', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({
+			buyIn: '60',
+			rebuyPrice: '40',
+			addOnPrice: '20',
+			dealerAppreciationPrice: '20',
+			dealerAppreciationChips: '5000',
+			dealerAppreciationWithRebuys: true
+		});
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		const alan = await registerPlayer(tournament.id, 'Alan', 'Turing');
+		const grace = await registerPlayer(tournament.id, 'Grace', 'Hopper');
+
+		await room.saveResults(
+			tournament.id,
+			[
+				entry(ada, { rebuys: '2', paidDealerAppreciation: true, dealerAppreciationRebuys: '2', place: '1', payout: '200' }),
+				entry(alan, { rebuys: '1', paidDealerAppreciation: true, place: '2', payout: '100' }),
+				entry(grace, { rebuys: '1', dealerAppreciationRebuys: '1' })
+			],
+			afterPlay
+		);
+
+		// 2 with the Buy-in + 3 with Rebuys, at $20 each. Buy-ins and the Prize Pool are as without it.
+		expect((await room.getResults(tournament.id))?.totals).toEqual({
+			entries: 3,
+			rebuys: 4,
+			buyIns: 7,
+			addOns: 0,
+			dealerAppreciations: 5,
+			entriesCents: 18000,
+			rebuysCents: 16000,
+			buyInsCents: 34000,
+			addOnsCents: 0,
+			dealerAppreciationCents: 10000,
+			prizePoolCents: 30000
 		});
 	});
 });

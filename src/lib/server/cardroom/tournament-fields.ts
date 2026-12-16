@@ -14,6 +14,9 @@ export interface TournamentSettings {
 	rebuyPeriod: string | null;
 	addOnPriceCents: number | null;
 	addOnChips: number | null;
+	dealerAppreciationCents: number | null;
+	dealerAppreciationChips: number | null;
+	dealerAppreciationWithRebuys: boolean;
 	startingChips: number;
 	notes: string;
 	seatLimit: number;
@@ -69,6 +72,8 @@ export function parseTournamentFields(
 	const rebuyChips = check('rebuyChips', parseCount(fields.rebuyChips));
 	const addOnPriceCents = check('addOnPrice', parseDollars(fields.addOnPrice));
 	const addOnChips = check('addOnChips', parseCount(fields.addOnChips));
+	const dealerAppreciationCents = check('dealerAppreciationPrice', parseDollars(fields.dealerAppreciationPrice));
+	const dealerAppreciationChips = check('dealerAppreciationChips', parseCount(fields.dealerAppreciationChips));
 	const startingChips = check('startingChips', parseCount(fields.startingChips), 'Enter the starting chips.');
 	const seatLimit = check('seatLimit', parseCount(fields.seatLimit), 'Enter the Seat Limit.');
 
@@ -79,6 +84,25 @@ export function parseTournamentFields(
 	if (!errors.addOnPrice && !errors.addOnChips) {
 		if (addOnPriceCents !== null && addOnChips === null) errors.addOnChips = 'Enter the Add-on chips too.';
 		if (addOnPriceCents === null && addOnChips !== null) errors.addOnPrice = 'Enter the Add-on price too.';
+	}
+	if (!errors.dealerAppreciationPrice && !errors.dealerAppreciationChips) {
+		if (dealerAppreciationCents !== null && dealerAppreciationChips === null) {
+			errors.dealerAppreciationChips = 'Enter the Dealer Appreciation chips too.';
+		}
+		if (dealerAppreciationCents === null && dealerAppreciationChips !== null) {
+			errors.dealerAppreciationPrice = 'Enter the Dealer Appreciation price too.';
+		}
+	}
+	// Offered with Rebuys only on top of the Buy-in offer, and only when there are Rebuys.
+	if (fields.dealerAppreciationWithRebuys) {
+		const dealerAppreciationBlank =
+			fields.dealerAppreciationPrice.trim() === '' && fields.dealerAppreciationChips.trim() === '';
+		if (dealerAppreciationBlank) {
+			errors.dealerAppreciationWithRebuys = 'Enter the Dealer Appreciation price and chips to offer it with Rebuys.';
+		} else if (fields.rebuyPrice.trim() === '' && fields.rebuyChips.trim() === '') {
+			errors.dealerAppreciationWithRebuys =
+				"Rebuys aren't offered, so Dealer Appreciation can't be offered with them.";
+		}
 	}
 
 	let registrationDeadline: Date | null = null;
@@ -110,6 +134,9 @@ export function parseTournamentFields(
 			rebuyPeriod: fields.rebuyPeriod.trim() || null,
 			addOnPriceCents,
 			addOnChips,
+			dealerAppreciationCents,
+			dealerAppreciationChips,
+			dealerAppreciationWithRebuys: fields.dealerAppreciationWithRebuys,
 			startingChips: startingChips!,
 			notes: fields.notes.trim(),
 			seatLimit: seatLimit!,
@@ -134,6 +161,9 @@ export const TOURNAMENT_SETTING_COLUMNS = [
 	'rebuy_period',
 	'add_on_price_cents',
 	'add_on_chips',
+	'dealer_appreciation_cents',
+	'dealer_appreciation_chips',
+	'dealer_appreciation_with_rebuys',
 	'starting_chips',
 	'notes',
 	'seat_limit',
@@ -155,6 +185,9 @@ export function tournamentColumnValues(
 		rebuy_period: settings.rebuyPeriod,
 		add_on_price_cents: settings.addOnPriceCents,
 		add_on_chips: settings.addOnChips,
+		dealer_appreciation_cents: settings.dealerAppreciationCents,
+		dealer_appreciation_chips: settings.dealerAppreciationChips,
+		dealer_appreciation_with_rebuys: settings.dealerAppreciationWithRebuys ? 1 : 0,
 		starting_chips: settings.startingChips,
 		notes: settings.notes,
 		seat_limit: settings.seatLimit,

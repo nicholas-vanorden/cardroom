@@ -7,6 +7,10 @@ export interface EntryFields {
 	/** A whole number, 0 or more. */
 	rebuys: string;
 	tookAddOn: boolean;
+	/** Whether the Player paid Dealer Appreciation with the Buy-in. */
+	paidDealerAppreciation: boolean;
+	/** How many of the Entry's Rebuys included Dealer Appreciation: a whole number, 0 up to the Rebuys. */
+	dealerAppreciationRebuys: string;
 	/** A positive whole number for an Entry that cashed; blank otherwise. */
 	place: string;
 	/** Dollars for an Entry that cashed; blank otherwise. */
@@ -18,6 +22,10 @@ export interface Entry {
 	player: Player;
 	rebuys: number;
 	tookAddOn: boolean;
+	/** Whether the Player paid Dealer Appreciation with the Buy-in. */
+	paidDealerAppreciation: boolean;
+	/** How many of the Entry's Rebuys included Dealer Appreciation; never more than its Rebuys. */
+	dealerAppreciationRebuys: number;
 	place: number | null;
 	/** Whether another Entry has the same place, as in a Chop. */
 	tied: boolean;
@@ -43,6 +51,8 @@ export interface ResultTotals {
 	buyIns: number;
 	/** Entries that took the Add-on. */
 	addOns: number;
+	/** Dealer Appreciation payments, with Buy-ins and with Rebuys. Not part of the Buy-ins. */
+	dealerAppreciations: number;
 	/** Entries at the Buy-in. */
 	entriesCents: number;
 	/** Rebuys at the Rebuy price. */
@@ -51,6 +61,8 @@ export interface ResultTotals {
 	buyInsCents: number;
 	/** Add-ons at the Add-on price. */
 	addOnsCents: number;
+	/** Dealer Appreciation payments at its price. They go to the dealers, not the Prize Pool. */
+	dealerAppreciationCents: number;
 	/** The sum of the Payouts. */
 	prizePoolCents: number;
 }
@@ -64,7 +76,9 @@ export interface ResultSheetRow {
 	entry: Entry | null;
 }
 
-export type EntryErrors = Partial<Record<'rebuys' | 'tookAddOn' | 'place' | 'payout', string>>;
+export type EntryErrors = Partial<
+	Record<'rebuys' | 'tookAddOn' | 'dealerAppreciationRebuys' | 'place' | 'payout', string>
+>;
 
 export type SaveResultsResult =
 	| { ok: true }
@@ -76,6 +90,8 @@ interface EntrySettings {
 	playerId: number;
 	rebuys: number;
 	tookAddOn: boolean;
+	paidDealerAppreciation: boolean;
+	dealerAppreciationRebuys: number;
 	place: number | null;
 	payoutCents: number | null;
 }
@@ -83,14 +99,25 @@ interface EntrySettings {
 const FIX_ENTRIES = 'Please fix the highlighted Entries.';
 
 const WHOLE_NUMBER = /^\d+$/;
+const ZERO_OR_MORE = 'Enter a whole number, 0 or more.';
+
+/** A count that may be zero ("0", "3"). Blank is 0; anything else that isn't one is null. */
+function parseZeroOrMore(text: string): number | null {
+	const trimmed = text.trim();
+	return trimmed === '' ? 0 : WHOLE_NUMBER.test(trimmed) ? Number(trimmed) : null;
+}
 
 /** Validates one Entry as the Admin entered it. */
 function parseEntry(fields: EntryFields): { ok: true; entry: EntrySettings } | { ok: false; errors: EntryErrors } {
 	const errors: EntryErrors = {};
 
-	const rebuysText = fields.rebuys.trim();
-	const rebuys = rebuysText === '' ? 0 : WHOLE_NUMBER.test(rebuysText) ? Number(rebuysText) : null;
-	if (rebuys === null) errors.rebuys = 'Enter a whole number, 0 or more.';
+	const rebuys = parseZeroOrMore(fields.rebuys);
+	if (rebuys === null) errors.rebuys = ZERO_OR_MORE;
+	const dealerAppreciationRebuys = parseZeroOrMore(fields.dealerAppreciationRebuys);
+	if (dealerAppreciationRebuys === null) errors.dealerAppreciationRebuys = ZERO_OR_MORE;
+	else if (rebuys !== null && dealerAppreciationRebuys > rebuys) {
+		errors.dealerAppreciationRebuys = 'Enter no more than the Rebuy count.';
+	}
 
 	const place = parseCount(fields.place);
 	if (place.error) errors.place = place.error;
@@ -112,6 +139,8 @@ function parseEntry(fields: EntryFields): { ok: true; entry: EntrySettings } | {
 			playerId: fields.playerId,
 			rebuys: rebuys!,
 			tookAddOn: fields.tookAddOn,
+			paidDealerAppreciation: fields.paidDealerAppreciation,
+			dealerAppreciationRebuys: dealerAppreciationRebuys!,
 			place: place.value,
 			payoutCents: payout.value
 		}
@@ -142,6 +171,8 @@ export const TIED = `EXISTS (SELECT 1 FROM entries o WHERE o.tournament_id = e.t
 interface EntryRow extends PlayerRow {
 	rebuys: number;
 	took_add_on: number;
+	paid_dealer_appreciation: number;
+	dealer_appreciation_rebuys: number;
 	place: number | null;
 	payout_cents: number | null;
 	tied: number;
@@ -152,6 +183,8 @@ function toEntry(row: EntryRow): Entry {
 		player: toPlayer(row),
 		rebuys: row.rebuys,
 		tookAddOn: row.took_add_on === 1,
+		paidDealerAppreciation: row.paid_dealer_appreciation === 1,
+		dealerAppreciationRebuys: row.dealer_appreciation_rebuys,
 		place: row.place,
 		tied: row.tied === 1,
 		placeLabel: row.place === null ? null : placeLabel(row.place, row.tied === 1),
@@ -165,7 +198,8 @@ export function resultOperations(db: D1Database) {
 		const { results } = await db
 			.prepare(
 				`SELECT p.id, p.first_name, p.last_name, p.email, p.phone,
-					e.rebuys, e.took_add_on, e.place, e.payout_cents,
+					e.rebuys, e.took_add_on, e.paid_dealer_appreciation, e.dealer_appreciation_rebuys,
+					e.place, e.payout_cents,
 					${TIED} AS tied
 				FROM entries e JOIN players p ON p.id = e.player_id
 				WHERE e.tournament_id = ?
@@ -241,10 +275,20 @@ export function resultOperations(db: D1Database) {
 				...entries.map((e) =>
 					db
 						.prepare(
-							`INSERT INTO entries (tournament_id, player_id, rebuys, took_add_on, place, payout_cents)
-							VALUES (?, ?, ?, ?, ?, ?)`
+							`INSERT INTO entries (tournament_id, player_id, rebuys, took_add_on,
+								paid_dealer_appreciation, dealer_appreciation_rebuys, place, payout_cents)
+							VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 						)
-						.bind(tournamentId, e.playerId, e.rebuys, e.tookAddOn ? 1 : 0, e.place, e.payoutCents)
+						.bind(
+							tournamentId,
+							e.playerId,
+							e.rebuys,
+							e.tookAddOn ? 1 : 0,
+							e.paidDealerAppreciation ? 1 : 0,
+							e.dealerAppreciationRebuys,
+							e.place,
+							e.payoutCents
+						)
 				),
 				db
 					.prepare(`UPDATE tournaments SET results_posted_at = coalesce(results_posted_at, ?) WHERE id = ?`)
@@ -265,7 +309,8 @@ export function resultOperations(db: D1Database) {
 		async getResults(tournamentId: number): Promise<TournamentResult | null> {
 			const tournament = await db
 				.prepare(
-					`SELECT results_posted_at, buy_in_cents, rebuy_price_cents, add_on_price_cents
+					`SELECT results_posted_at, buy_in_cents, rebuy_price_cents, add_on_price_cents,
+						dealer_appreciation_cents
 					FROM tournaments WHERE id = ?`
 				)
 				.bind(tournamentId)
@@ -274,6 +319,7 @@ export function resultOperations(db: D1Database) {
 					buy_in_cents: number;
 					rebuy_price_cents: number | null;
 					add_on_price_cents: number | null;
+					dealer_appreciation_cents: number | null;
 				}>();
 			if (!tournament?.results_posted_at) return null;
 
@@ -283,6 +329,10 @@ export function resultOperations(db: D1Database) {
 			const addOns = entries.filter((e) => e.tookAddOn).length;
 			const entriesCents = count * tournament.buy_in_cents;
 			const rebuysCents = rebuys * (tournament.rebuy_price_cents ?? 0);
+			const dealerAppreciations = entries.reduce(
+				(sum, e) => sum + (e.paidDealerAppreciation ? 1 : 0) + e.dealerAppreciationRebuys,
+				0
+			);
 			return {
 				postedAt: tournament.results_posted_at,
 				entries,
@@ -291,10 +341,13 @@ export function resultOperations(db: D1Database) {
 					rebuys,
 					buyIns: count + rebuys,
 					addOns,
+					dealerAppreciations,
 					entriesCents,
 					rebuysCents,
 					buyInsCents: entriesCents + rebuysCents,
 					addOnsCents: addOns * (tournament.add_on_price_cents ?? 0),
+					// Paid to the dealers, so it's kept out of the Buy-ins and the Prize Pool.
+					dealerAppreciationCents: dealerAppreciations * (tournament.dealer_appreciation_cents ?? 0),
 					prizePoolCents: entries.reduce((sum, e) => sum + (e.payoutCents ?? 0), 0)
 				}
 			};

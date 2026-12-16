@@ -15,6 +15,9 @@ function fields(overrides: Partial<TournamentFields> = {}): TournamentFields {
 		rebuyPeriod: 'Rebuys through the first 2 hours',
 		addOnPrice: '20',
 		addOnChips: '10000',
+		dealerAppreciationPrice: '',
+		dealerAppreciationChips: '',
+		dealerAppreciationWithRebuys: false,
 		startingChips: '20000',
 		notes: '',
 		seatLimit: '40',
@@ -132,6 +135,9 @@ describe('public Tournament page', () => {
 			rebuyPeriod: 'Rebuys through level 6',
 			addOnPrice: '20',
 			addOnChips: '10000',
+			dealerAppreciationPrice: '20',
+			dealerAppreciationChips: '5000',
+			dealerAppreciationWithRebuys: true,
 			startingChips: '25000',
 			notes: 'Food at the break.',
 			seatLimit: '50'
@@ -152,6 +158,9 @@ describe('public Tournament page', () => {
 			rebuyPeriod: 'Rebuys through level 6',
 			addOnPriceCents: 2000,
 			addOnChips: 10000,
+			dealerAppreciationCents: 2000,
+			dealerAppreciationChips: 5000,
+			dealerAppreciationWithRebuys: true,
 			startingChips: 25000,
 			notes: 'Food at the break.',
 			seatLimit: 50
@@ -278,6 +287,92 @@ describe('creating a Tournament', () => {
 
 		expect(priceOnly).toEqual({ ok: false, errors: { rebuyChips: 'Enter the Rebuy chips too.' } });
 		expect(chipsOnly).toEqual({ ok: false, errors: { rebuyPrice: 'Enter the Rebuy price too.' } });
+	});
+
+	it('offers Dealer Appreciation at its price for its chips, with the Buy-in and optionally with Rebuys', async () => {
+		const buyInOnly = await createDraft({ dealerAppreciationPrice: '20', dealerAppreciationChips: '5000' });
+		const withRebuys = await createDraft({
+			dealerAppreciationPrice: '$20',
+			dealerAppreciationChips: '5,000',
+			dealerAppreciationWithRebuys: true
+		});
+
+		expect(buyInOnly).toMatchObject({
+			dealerAppreciationCents: 2000,
+			dealerAppreciationChips: 5000,
+			dealerAppreciationWithRebuys: false
+		});
+		expect(withRebuys).toMatchObject({
+			dealerAppreciationCents: 2000,
+			dealerAppreciationChips: 5000,
+			dealerAppreciationWithRebuys: true
+		});
+	});
+
+	it('treats blank Dealer Appreciation fields as not offered', async () => {
+		const tournament = await createDraft({ dealerAppreciationPrice: '', dealerAppreciationChips: '' });
+
+		expect(tournament).toMatchObject({
+			dealerAppreciationCents: null,
+			dealerAppreciationChips: null,
+			dealerAppreciationWithRebuys: false
+		});
+	});
+
+	it('refuses a Dealer Appreciation price without its chips, and chips without a price', async () => {
+		const room = createCardRoom(env.DB);
+
+		const priceOnly = await room.createTournament(fields({ dealerAppreciationPrice: '20' }), now);
+		const chipsOnly = await room.createTournament(fields({ dealerAppreciationChips: '5000' }), now);
+
+		expect(priceOnly).toEqual({
+			ok: false,
+			errors: { dealerAppreciationChips: 'Enter the Dealer Appreciation chips too.' }
+		});
+		expect(chipsOnly).toEqual({
+			ok: false,
+			errors: { dealerAppreciationPrice: 'Enter the Dealer Appreciation price too.' }
+		});
+	});
+
+	it('refuses a Dealer Appreciation price or chips that are not a dollar amount or a whole number', async () => {
+		const result = await createCardRoom(env.DB).createTournament(
+			fields({ dealerAppreciationPrice: 'twenty', dealerAppreciationChips: '0' }),
+			now
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				dealerAppreciationPrice: 'Enter a dollar amount, like 60 or 60.50.',
+				dealerAppreciationChips: 'Enter a whole number greater than zero.'
+			}
+		});
+	});
+
+	it('refuses Dealer Appreciation with Rebuys unless both Dealer Appreciation and Rebuys are offered', async () => {
+		const room = createCardRoom(env.DB);
+
+		const noDealerAppreciation = await room.createTournament(fields({ dealerAppreciationWithRebuys: true }), now);
+		const noRebuys = await room.createTournament(
+			fields({
+				rebuyPrice: '',
+				rebuyChips: '',
+				dealerAppreciationPrice: '20',
+				dealerAppreciationChips: '5000',
+				dealerAppreciationWithRebuys: true
+			}),
+			now
+		);
+
+		expect(noDealerAppreciation).toEqual({
+			ok: false,
+			errors: { dealerAppreciationWithRebuys: 'Enter the Dealer Appreciation price and chips to offer it with Rebuys.' }
+		});
+		expect(noRebuys).toEqual({
+			ok: false,
+			errors: { dealerAppreciationWithRebuys: "Rebuys aren't offered, so Dealer Appreciation can't be offered with them." }
+		});
 	});
 
 	it('keeps the Rebuy chips separate from the starting chips', async () => {

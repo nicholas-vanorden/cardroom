@@ -132,6 +132,44 @@
 	</fieldset>
 
 	<fieldset>
+		<legend>Dealer Appreciation</legend>
+		<label>
+			Dealer Appreciation price ($)
+			<input
+				name="dealerAppreciationPrice"
+				inputmode="decimal"
+				value={values.dealerAppreciationPrice}
+				aria-invalid={!!errors.dealerAppreciationPrice}
+			/>
+			{@render error('dealerAppreciationPrice')}
+		</label>
+		<label>
+			Dealer Appreciation chips
+			<input
+				name="dealerAppreciationChips"
+				inputmode="numeric"
+				value={values.dealerAppreciationChips}
+				aria-invalid={!!errors.dealerAppreciationChips}
+			/>
+			{@render error('dealerAppreciationChips')}
+		</label>
+		<label class="checkbox">
+			<input
+				type="checkbox"
+				name="dealerAppreciationWithRebuys"
+				checked={values.dealerAppreciationWithRebuys}
+				aria-invalid={!!errors.dealerAppreciationWithRebuys}
+			/>
+			Also offered with Rebuys
+		</label>
+		{@render error('dealerAppreciationWithRebuys')}
+		<span class="hint">
+			Paid with the Buy-in for extra chips; it goes to the dealers, not the Prize Pool. Leave both blank
+			if it isn't offered.
+		</span>
+	</fieldset>
+
+	<fieldset>
 		<legend>Seats and settings</legend>
 		<label>
 			Seat Limit

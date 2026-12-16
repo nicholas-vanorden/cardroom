@@ -65,102 +65,110 @@
 	<p class="message success" role="status">Results removed.</p>
 {/if}
 
-{#if data.result}
+{#if tournament.status === 'cancelled'}
+	<p class="message error">
+		This Tournament is cancelled, so it can't have Results: public Results and the Leaderboard leave
+		Cancelled Tournaments out.
+		{#if data.result}You can remove the Results posted before it was cancelled.{/if}
+	</p>
+{:else if data.result}
 	<p>Results posted {formatCardRoomTime(data.result.postedAt)}.</p>
 {:else}
 	<p>Results haven't been posted. Tick everyone who played, then save.</p>
 {/if}
 
-<form method="POST" action="?/save" use:enhance={() => ({ update }) => update({ reset: false })}>
-	<table>
-		<thead>
-			<tr>
-				<th scope="col">Played</th>
-				<th scope="col">Player</th>
-				{#if showRebuys}<th scope="col">Rebuys</th>{/if}
-				{#if showAddOn}<th scope="col">Add-on</th>{/if}
-				<th scope="col">Place</th>
-				<th scope="col">Payout ($)</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each rows as row (row.player.id)}
-				{@const id = row.player.id}
-				{@const name = `${row.player.firstName} ${row.player.lastName}`}
-				<tr class:unplayed={!row.played}>
-					<td>
-						<input type="checkbox" name="played" value={id} bind:checked={row.played} aria-label="{name} played" />
-					</td>
-					<td>
-						{name}
-						{#if !row.registered}<small>walk-in</small>{/if}
-					</td>
-					{#if showRebuys}
+{#if tournament.status !== 'cancelled'}
+	<form method="POST" action="?/save" use:enhance={() => ({ update }) => update({ reset: false })}>
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">Played</th>
+					<th scope="col">Player</th>
+					{#if showRebuys}<th scope="col">Rebuys</th>{/if}
+					{#if showAddOn}<th scope="col">Add-on</th>{/if}
+					<th scope="col">Place</th>
+					<th scope="col">Payout ($)</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each rows as row (row.player.id)}
+					{@const id = row.player.id}
+					{@const name = `${row.player.firstName} ${row.player.lastName}`}
+					<tr class:unplayed={!row.played}>
+						<td>
+							<input type="checkbox" name="played" value={id} bind:checked={row.played} aria-label="{name} played" />
+						</td>
+						<td>
+							{name}
+							{#if !row.registered}<small>walk-in</small>{/if}
+						</td>
+						{#if showRebuys}
+							<td>
+								<input
+									name="rebuys.{id}"
+									inputmode="numeric"
+									size="3"
+									bind:value={row.rebuys}
+									disabled={!row.played}
+									aria-label="{name} Rebuys"
+									aria-invalid={!!entryError(id, 'rebuys')}
+								/>
+								{#if entryError(id, 'rebuys')}<span class="error">{entryError(id, 'rebuys')}</span>{/if}
+							</td>
+						{/if}
+						{#if showAddOn}
+							<td>
+								<input
+									type="checkbox"
+									name="addOn.{id}"
+									bind:checked={row.tookAddOn}
+									disabled={!row.played}
+									aria-label="{name} took the Add-on"
+								/>
+								{#if entryError(id, 'tookAddOn')}<span class="error">{entryError(id, 'tookAddOn')}</span>{/if}
+							</td>
+						{/if}
 						<td>
 							<input
-								name="rebuys.{id}"
+								name="place.{id}"
 								inputmode="numeric"
 								size="3"
-								bind:value={row.rebuys}
+								bind:value={row.place}
 								disabled={!row.played}
-								aria-label="{name} Rebuys"
-								aria-invalid={!!entryError(id, 'rebuys')}
+								aria-label="{name} place"
+								aria-invalid={!!entryError(id, 'place')}
 							/>
-							{#if entryError(id, 'rebuys')}<span class="error">{entryError(id, 'rebuys')}</span>{/if}
+							{#if entryError(id, 'place')}<span class="error">{entryError(id, 'place')}</span>{/if}
 						</td>
-					{/if}
-					{#if showAddOn}
 						<td>
 							<input
-								type="checkbox"
-								name="addOn.{id}"
-								bind:checked={row.tookAddOn}
+								name="payout.{id}"
+								inputmode="decimal"
+								size="8"
+								bind:value={row.payout}
 								disabled={!row.played}
-								aria-label="{name} took the Add-on"
+								aria-label="{name} Payout"
+								aria-invalid={!!entryError(id, 'payout')}
 							/>
-							{#if entryError(id, 'tookAddOn')}<span class="error">{entryError(id, 'tookAddOn')}</span>{/if}
+							{#if entryError(id, 'payout')}<span class="error">{entryError(id, 'payout')}</span>{/if}
 						</td>
-					{/if}
-					<td>
-						<input
-							name="place.{id}"
-							inputmode="numeric"
-							size="3"
-							bind:value={row.place}
-							disabled={!row.played}
-							aria-label="{name} place"
-							aria-invalid={!!entryError(id, 'place')}
-						/>
-						{#if entryError(id, 'place')}<span class="error">{entryError(id, 'place')}</span>{/if}
-					</td>
-					<td>
-						<input
-							name="payout.{id}"
-							inputmode="decimal"
-							size="8"
-							bind:value={row.payout}
-							disabled={!row.played}
-							aria-label="{name} Payout"
-							aria-invalid={!!entryError(id, 'payout')}
-						/>
-						{#if entryError(id, 'payout')}<span class="error">{entryError(id, 'payout')}</span>{/if}
-					</td>
-				</tr>
-			{:else}
-				<tr><td colspan="6">No confirmed Registrations. Add the Players who played below.</td></tr>
-			{/each}
-		</tbody>
-	</table>
-	<p class="hint">
-		Give a place and Payout only to Entries that cashed. Equal places are fine for ties and Chops.
-	</p>
-	<button type="submit">Save Results</button>
-</form>
+					</tr>
+				{:else}
+					<tr><td colspan="6">No confirmed Registrations. Add the Players who played below.</td></tr>
+				{/each}
+			</tbody>
+		</table>
+		<p class="hint">
+			Give a place and Payout only to Entries that cashed. Equal places are fine for ties and Chops.
+		</p>
+		<button type="submit">Save Results</button>
+	</form>
 
-<section class="walk-ins">
-	<h2>Add a walk-in</h2>
-	<PlayerPicker onpick={addWalkIn} exclude={rows.map((r) => r.player.id)} />
-</section>
+	<section class="walk-ins">
+		<h2>Add a walk-in</h2>
+		<PlayerPicker onpick={addWalkIn} exclude={rows.map((r) => r.player.id)} />
+	</section>
+{/if}
 
 {#if data.result}
 	{@const t = data.result.totals}

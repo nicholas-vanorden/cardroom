@@ -257,6 +257,22 @@ describe('refusing Results that break the rules', () => {
 		expect(saved).toEqual({ ok: false, error: 'A Draft has not been played, so it cannot have Results.', entryErrors: {} });
 		expect(await room.getResults(draft.tournament.id)).toBeNull();
 	});
+
+	it('refuses Results for a Cancelled Tournament, which will not be played', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
+		await room.cancelTournament(tournament.id, beforeDeadline);
+
+		const saved = await room.saveResults(tournament.id, [entry(ada, { place: '1', payout: '500' })], afterPlay);
+
+		expect(saved).toEqual({
+			ok: false,
+			error: 'A Cancelled Tournament is not played, so it cannot have Results.',
+			entryErrors: {}
+		});
+		expect(await room.getResults(tournament.id)).toBeNull();
+	});
 });
 
 describe('editing and removing Results', () => {

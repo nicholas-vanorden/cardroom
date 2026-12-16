@@ -56,17 +56,35 @@ describe('public schedule', () => {
 	});
 });
 
+describe('a Cancelled Tournament on the public schedule', () => {
+	it('stays listed, marked as cancelled, until its start time passes', async () => {
+		const room = createCardRoom(env.DB);
+		const cancelled = await createDraft({ name: 'Cancelled', startsAt: '2026-12-10T19:00' });
+		await room.publishTournament(cancelled.id);
+		await room.cancelTournament(cancelled.id, now);
+		const atStart = new Date('2026-12-11T02:00:00Z'); // 7:00 PM MST on Dec 10
+
+		expect((await room.listSchedule(now)).map((t) => [t.name, t.status])).toEqual([['Cancelled', 'cancelled']]);
+		expect(await room.listSchedule(atStart)).toEqual([]);
+		expect((await room.getPublicTournament(cancelled.id))?.status).toBe('cancelled');
+	});
+});
+
 describe('Admin Tournament list', () => {
 	it('lists every Tournament with its status, in start order', async () => {
 		const room = createCardRoom(env.DB);
 		const later = await createDraft({ name: 'Later', startsAt: '2026-12-20T19:00' });
 		await createDraft({ name: 'Sooner', startsAt: '2026-12-05T19:00' });
+		const cancelled = await createDraft({ name: 'Cancelled', startsAt: '2026-12-12T19:00' });
 		await room.publishTournament(later.id);
+		await room.publishTournament(cancelled.id);
+		await room.cancelTournament(cancelled.id, now);
 
 		const list = await room.listTournaments();
 
 		expect(list.map((t) => [t.name, t.status])).toEqual([
 			['Sooner', 'draft'],
+			['Cancelled', 'cancelled'],
 			['Later', 'published']
 		]);
 	});

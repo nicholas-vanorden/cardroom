@@ -212,6 +212,11 @@ export function resultOperations(db: D1Database) {
 				.first<{ status: string }>();
 			if (!tournament) return refuse('Tournament not found.');
 			if (tournament.status === 'draft') return refuse('A Draft has not been played, so it cannot have Results.');
+			// Public Results and the Leaderboard leave out Cancelled Tournaments, so Results saved for
+			// one would never be shown.
+			if (tournament.status === 'cancelled') {
+				return refuse('A Cancelled Tournament is not played, so it cannot have Results.');
+			}
 
 			const playerIds = fields.map((f) => f.playerId);
 			const { results: players } = await db

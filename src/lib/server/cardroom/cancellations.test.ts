@@ -197,6 +197,27 @@ describe('too late to cancel', () => {
 	});
 });
 
+describe('a Cancelled Tournament', () => {
+	it('the page says the Registration is void and offers no cancel, and cancelling changes nothing', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ seatLimit: '1' });
+		const token = await registerAndGetToken(tournament.id, 'seated@example.com');
+		await registerAndGetToken(tournament.id, 'waiting@example.com');
+		await room.cancelTournament(tournament.id, beforeDeadline);
+
+		expect(await room.getCancelView(token, beforeDeadline)).toMatchObject({
+			status: 'confirmed',
+			state: 'tournament cancelled'
+		});
+		expect(await room.cancelByToken(token, beforeDeadline)).toEqual({ outcome: 'tournament cancelled' });
+		expect(await lineup(tournament.id)).toEqual([
+			'confirmed: seated@example.com',
+			'waitlisted: waiting@example.com'
+		]);
+		expect(await unsentPromotions()).toEqual([]);
+	});
+});
+
 describe('cancelling twice', () => {
 	it('says the Registration is already cancelled and moves no one else up', async () => {
 		const room = createCardRoom(env.DB);

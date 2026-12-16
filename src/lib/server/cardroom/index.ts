@@ -7,6 +7,7 @@ import { registrationOperations } from './registrations.ts';
 import { resultOperations } from './results.ts';
 import { seriesOperations } from './series.ts';
 import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
+import { tournamentLifecycleOperations, type LifecycleResult } from './tournament-lifecycle.ts';
 import { weeklyResultOperations } from './weekly-results.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
 
@@ -26,6 +27,7 @@ export type * from './public-results.ts';
 export type { Leaderboard, LeaderboardPlayer, LeaderboardRow } from './leaderboard.ts';
 export type * from './weekly-results.ts';
 export type * from './series.ts';
+export type * from './tournament-lifecycle.ts';
 
 export { renderEmail, type RenderedEmail } from './emails.ts';
 
@@ -95,7 +97,7 @@ export interface Tournament extends PublicTournament {
 	countsTowardLeaderboard: boolean;
 }
 
-export type PublishResult = { ok: true } | { ok: false; error: string };
+export type PublishResult = LifecycleResult;
 
 export type CreateTournamentResult =
 	| { ok: true; tournament: Tournament }
@@ -219,12 +221,15 @@ export function createCardRoom(db: D1Database) {
 			return row ? toTournament(row) : null;
 		},
 
-		/** Upcoming Published Tournaments, soonest first. */
+		/**
+		 * Upcoming Published Tournaments, soonest first. A Cancelled Tournament stays listed, with
+		 * its status, until its start time passes.
+		 */
 		async listSchedule(now: Date): Promise<PublicTournament[]> {
 			const { results } = await db
 				.prepare(
 					`SELECT ${TOURNAMENT_COLUMNS} FROM tournaments
-					WHERE status = 'published' AND starts_at > ?
+					WHERE status IN ('published', 'cancelled') AND starts_at > ?
 					ORDER BY starts_at`
 				)
 				.bind(now.toISOString())
@@ -244,6 +249,7 @@ export function createCardRoom(db: D1Database) {
 			return row ? toPublicTournament(row) : null;
 		},
 
+		...tournamentLifecycleOperations(db),
 		...registrationOperations(db),
 		...playerOperations(db),
 		...resultOperations(db),

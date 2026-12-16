@@ -81,3 +81,21 @@ export function cardRoomDate(instant: Date): string {
 	const p = wallClockParts(instant);
 	return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
+
+/**
+ * The Card Room wall-clock time of an instant, "YYYY-MM-DDTHH:mm", as an
+ * `<input type="datetime-local">` uses: the reverse of `fromCardRoomLocal`.
+ */
+export function cardRoomDateTime(instant: Date | string): string {
+	const p = wallClockParts(typeof instant === 'string' ? new Date(instant) : instant);
+	const two = (n: number) => String(n).padStart(2, '0');
+	return `${p.year}-${two(p.month)}-${two(p.day)}T${two(p.hour)}:${two(p.minute)}`;
+}
+
+/** A Card Room wall-clock time ("YYYY-MM-DDTHH:mm") the given number of days later, at the same time of day. */
+export function addCardRoomDays(local: string, days: number): string {
+	const [date, time] = local.split('T');
+	const day = new Date(`${date}T00:00:00Z`);
+	day.setUTCDate(day.getUTCDate() + days);
+	return `${day.toISOString().slice(0, 10)}T${time}`;
+}

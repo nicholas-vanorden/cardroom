@@ -27,6 +27,25 @@
 	<span><strong>{data.seats.waitlisted}</strong> on the Waitlist</span>
 </p>
 
+{#if data.registrants}
+	<section class="registrants">
+		<h2>Registered</h2>
+		{#if data.registrants.confirmed.length > 0}
+			<ol>
+				{#each data.registrants.confirmed as name, i (i)}<li>{name}</li>{/each}
+			</ol>
+		{:else}
+			<p>Nobody yet.</p>
+		{/if}
+		{#if data.registrants.waitlist.length > 0}
+			<h3>Waitlist</h3>
+			<ol>
+				{#each data.registrants.waitlist as name, i (i)}<li>{name}</li>{/each}
+			</ol>
+		{/if}
+	</section>
+{/if}
+
 <h2>Register</h2>
 
 {#if registered}

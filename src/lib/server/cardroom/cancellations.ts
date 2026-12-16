@@ -36,36 +36,27 @@ export type CancelResult =
 type RegistrationMatch = { cancelToken: string } | { id: number };
 
 /**
- * The cancellation rule, shared by a Player's cancel link and an Admin removing a Registration.
- * Returns the statements that, run as one batch, cancel the active Registration matching `match`
- * in a Published Tournament and, when it held a confirmed seat and `now` is before the
- * Registration Deadline, move the oldest waitlisted Registrations up to confirmed until the
- * confirmed count reaches the Seat Limit, queueing a "promoted" email for each.
- * Cancelling a waitlisted Registration moves no one up. With `untilStart`, nothing happens
- * once the Tournament has started: a Player's cancel link passes it, an Admin's removal won't.
+ * The promotion rule. Returns the statements that, run in a batch, move the oldest waitlisted
+ * Registrations of each Tournament `t` matching `trigger` up to confirmed until its confirmed
+ * count reaches the Seat Limit, queueing a "promoted" email for each, but only while the
+ * Tournament is Published and `now` is before its Registration Deadline. `trigger` is SQL about
+ * the Tournament `t`, with its parameters. `seatsFreed` is how many confirmed seats a later
+ * statement in the same batch frees. Promotion only ever fills up to the Seat Limit.
  * A promoted Player without an email address (a phone-in) is moved up but not emailed.
- * The last statement is the cancellation itself.
  */
-export function cancellationStatements(
+export function promotionStatements(
 	db: D1Database,
-	match: RegistrationMatch,
 	now: string,
-	{ untilStart }: { untilStart: boolean }
+	trigger: { sql: string; params: unknown[] },
+	{ seatsFreed = 0 }: { seatsFreed?: number } = {}
 ): D1PreparedStatement[] {
-	const [column, value] = 'cancelToken' in match ? ['cancel_token', match.cancelToken] : ['id', match.id];
-	const startCheck = untilStart ? 'AND ? < t.starts_at' : '';
-	const startParams = untilStart ? [now] : [];
-
-	/**
-	 * The waitlisted Registration `r` moves up: the one being cancelled holds a confirmed seat in
-	 * the same Tournament, it's before the deadline, and `r` fits in the seats left once it's gone.
-	 */
+	/** The waitlisted Registration `r` fits in the seats its Tournament has left. */
 	const promotable = `r.status = 'waitlisted' AND EXISTS (
-		SELECT 1 FROM registrations c JOIN tournaments t ON t.id = c.tournament_id
-		WHERE c.${column} = ? AND c.status = 'confirmed' AND c.tournament_id = r.tournament_id
-			AND t.status = 'published' AND ? < t.registration_deadline ${startCheck}
-			AND ${WAITLIST_POSITION} <= t.seat_limit - (${CONFIRMED_COUNT} - 1))`;
-	const promotableParams = [value, now, ...startParams];
+		SELECT 1 FROM tournaments t
+		WHERE t.id = r.tournament_id AND t.status = 'published' AND ? < t.registration_deadline
+			AND (${trigger.sql})
+			AND ${WAITLIST_POSITION} <= t.seat_limit - (${CONFIRMED_COUNT} - ${seatsFreed}))`;
+	const promotableParams = [now, ...trigger.params];
 
 	return [
 		db
@@ -80,7 +71,34 @@ export function cancellationStatements(
 			.bind(now, ...promotableParams),
 		db
 			.prepare(`UPDATE registrations AS r SET status = 'confirmed' WHERE ${promotable}`)
-			.bind(...promotableParams),
+			.bind(...promotableParams)
+	];
+}
+
+/**
+ * The cancellation rule, shared by a Player's cancel link and an Admin removing a Registration.
+ * Returns the statements that, run as one batch, cancel the active Registration matching `match`
+ * in a Published Tournament and, when it held a confirmed seat, apply the promotion rule to
+ * fill the seat it frees. Cancelling a waitlisted Registration moves no one up. With
+ * `untilStart`, nothing happens once the Tournament has started: a Player's cancel link passes
+ * it, an Admin's removal won't. The last statement is the cancellation itself.
+ */
+export function cancellationStatements(
+	db: D1Database,
+	match: RegistrationMatch,
+	now: string,
+	{ untilStart }: { untilStart: boolean }
+): D1PreparedStatement[] {
+	const [column, value] = 'cancelToken' in match ? ['cancel_token', match.cancelToken] : ['id', match.id];
+	const startCheck = untilStart ? 'AND ? < t.starts_at' : '';
+	const startParams = untilStart ? [now] : [];
+
+	/** The Registration being cancelled holds a confirmed seat in Tournament `t`. */
+	const freesASeat = `EXISTS (SELECT 1 FROM registrations c
+		WHERE c.${column} = ? AND c.status = 'confirmed' AND c.tournament_id = t.id) ${startCheck}`;
+
+	return [
+		...promotionStatements(db, now, { sql: freesASeat, params: [value, ...startParams] }, { seatsFreed: 1 }),
 		db
 			.prepare(
 				`UPDATE registrations AS c SET status = 'cancelled', cancelled_at = ?

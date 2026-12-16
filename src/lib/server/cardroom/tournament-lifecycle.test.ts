@@ -14,6 +14,7 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 		registrationDeadline: '2026-12-17T12:00',
 		buyIn: '60',
 		rebuyPrice: '40',
+		rebuyChips: '20000',
 		rebuyPeriod: 'Rebuys through the first 2 hours',
 		addOnPrice: '20',
 		addOnChips: '10000',
@@ -146,6 +147,7 @@ describe('copying a Tournament', () => {
 			registrationDeadline: '2026-12-24T19:00:00.000Z', // noon MST, 7 hours before, as in the original
 			buyInCents: 6000,
 			rebuyPriceCents: 4000,
+			rebuyChips: 20000,
 			rebuyPeriod: 'Rebuys through the first 2 hours',
 			addOnPriceCents: 2000,
 			addOnChips: 10000,

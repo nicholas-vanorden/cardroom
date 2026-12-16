@@ -1,4 +1,6 @@
-import type { TournamentFields } from './cardroom/index.ts';
+import { dollarsInput } from '#lib/money.ts';
+import { cardRoomDateTime } from '#lib/time.ts';
+import type { Tournament, TournamentFields } from './cardroom/index.ts';
 
 const TEXT_FIELDS = [
 	'name',
@@ -6,6 +8,7 @@ const TEXT_FIELDS = [
 	'registrationDeadline',
 	'buyIn',
 	'rebuyPrice',
+	'rebuyChips',
 	'rebuyPeriod',
 	'addOnPrice',
 	'addOnChips',
@@ -39,6 +42,7 @@ export function blankTournamentFields(): TournamentFields {
 		registrationDeadline: '',
 		buyIn: '',
 		rebuyPrice: '',
+		rebuyChips: '',
 		rebuyPeriod: '',
 		addOnPrice: '',
 		addOnChips: '',
@@ -47,5 +51,26 @@ export function blankTournamentFields(): TournamentFields {
 		seatLimit: '',
 		showRegistrantNames: false,
 		countsTowardLeaderboard: true
+	};
+}
+
+/** The admin form filled in with a Tournament's current fields, for editing it. */
+export function tournamentFormValues(tournament: Tournament): TournamentFields {
+	const count = (n: number | null) => (n === null ? '' : String(n));
+	return {
+		name: tournament.name,
+		startsAt: cardRoomDateTime(tournament.startsAt),
+		registrationDeadline: cardRoomDateTime(tournament.registrationDeadline),
+		buyIn: dollarsInput(tournament.buyInCents),
+		rebuyPrice: dollarsInput(tournament.rebuyPriceCents),
+		rebuyChips: count(tournament.rebuyChips),
+		rebuyPeriod: tournament.rebuyPeriod ?? '',
+		addOnPrice: dollarsInput(tournament.addOnPriceCents),
+		addOnChips: count(tournament.addOnChips),
+		startingChips: count(tournament.startingChips),
+		notes: tournament.notes,
+		seatLimit: count(tournament.seatLimit),
+		showRegistrantNames: tournament.showRegistrantNames,
+		countsTowardLeaderboard: tournament.countsTowardLeaderboard
 	};
 }

@@ -18,6 +18,7 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 		registrationDeadline: '2026-12-17T12:00',
 		buyIn: '60',
 		rebuyPrice: '',
+		rebuyChips: '',
 		rebuyPeriod: '',
 		addOnPrice: '',
 		addOnChips: '',

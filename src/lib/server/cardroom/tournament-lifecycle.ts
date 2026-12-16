@@ -10,8 +10,8 @@ export type CopyTournamentResult = { ok: true; tournamentId: number } | { ok: fa
  * except the start time and Registration Deadline. A new Tournament column an Admin sets
  * belongs here too.
  */
-const COPIED_COLUMNS = `name, buy_in_cents, rebuy_price_cents, rebuy_period, add_on_price_cents, add_on_chips,
-	starting_chips, notes, seat_limit, show_registrant_names, counts_toward_leaderboard`;
+const COPIED_COLUMNS = `name, buy_in_cents, rebuy_price_cents, rebuy_chips, rebuy_period, add_on_price_cents,
+	add_on_chips, starting_chips, notes, seat_limit, show_registrant_names, counts_toward_leaderboard`;
 
 /** The Tournament lifecycle operations of the card room domain module: copy, cancel and delete. */
 export function tournamentLifecycleOperations(db: D1Database) {

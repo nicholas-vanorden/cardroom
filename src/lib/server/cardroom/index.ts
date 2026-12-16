@@ -4,11 +4,13 @@ import { leaderboardOperations } from './leaderboard.ts';
 import { outboxOperations } from './outbox.ts';
 import { playerMergeOperations } from './player-merge.ts';
 import { playerOperations } from './players.ts';
+import { publicRegistrantOperations } from './public-registrants.ts';
 import { publicResultOperations } from './public-results.ts';
 import { registrationOperations } from './registrations.ts';
 import { resultOperations } from './results.ts';
 import { seriesOperations } from './series.ts';
-import { parseTournamentFields, type FieldErrors } from './tournament-fields.ts';
+import { parseTournamentFields, tournamentColumnValues, type FieldErrors } from './tournament-fields.ts';
+import { tournamentEditOperations } from './tournament-edits.ts';
 import { tournamentLifecycleOperations, type LifecycleResult } from './tournament-lifecycle.ts';
 import { weeklyResultOperations } from './weekly-results.ts';
 import { weeklyTournaments } from './weekly-tournaments.ts';
@@ -40,6 +42,8 @@ export type { Leaderboard, LeaderboardPlayer, LeaderboardRow } from './leaderboa
 export type * from './weekly-results.ts';
 export type * from './series.ts';
 export type * from './tournament-lifecycle.ts';
+export type * from './tournament-edits.ts';
+export type * from './public-registrants.ts';
 
 export { renderEmail, type RenderedEmail } from './emails.ts';
 
@@ -71,6 +75,8 @@ export interface TournamentFields {
 	buyIn: string;
 	/** Dollars, or blank when Rebuys aren't offered. */
 	rebuyPrice: string;
+	/** The chips a Rebuy buys, or blank when Rebuys aren't offered. */
+	rebuyChips: string;
 	rebuyPeriod: string;
 	/** Dollars, or blank when no Add-on is offered. */
 	addOnPrice: string;
@@ -94,6 +100,8 @@ export interface PublicTournament {
 	buyInCents: number;
 	/** Null when Rebuys aren't offered. */
 	rebuyPriceCents: number | null;
+	/** The chips a Rebuy buys. Null when Rebuys aren't offered. */
+	rebuyChips: number | null;
 	rebuyPeriod: string | null;
 	/** Null when no Add-on is offered. */
 	addOnPriceCents: number | null;
@@ -123,6 +131,7 @@ interface TournamentRow {
 	registration_deadline: string;
 	buy_in_cents: number;
 	rebuy_price_cents: number | null;
+	rebuy_chips: number | null;
 	rebuy_period: string | null;
 	add_on_price_cents: number | null;
 	add_on_chips: number | null;
@@ -134,8 +143,8 @@ interface TournamentRow {
 }
 
 const TOURNAMENT_COLUMNS = `id, name, status, starts_at, registration_deadline, buy_in_cents,
-	rebuy_price_cents, rebuy_period, add_on_price_cents, add_on_chips, starting_chips, notes,
-	seat_limit, show_registrant_names, counts_toward_leaderboard`;
+	rebuy_price_cents, rebuy_chips, rebuy_period, add_on_price_cents, add_on_chips, starting_chips,
+	notes, seat_limit, show_registrant_names, counts_toward_leaderboard`;
 
 function toPublicTournament(row: TournamentRow): PublicTournament {
 	return {
@@ -146,6 +155,7 @@ function toPublicTournament(row: TournamentRow): PublicTournament {
 		registrationDeadline: row.registration_deadline,
 		buyInCents: row.buy_in_cents,
 		rebuyPriceCents: row.rebuy_price_cents,
+		rebuyChips: row.rebuy_chips,
 		rebuyPeriod: row.rebuy_period,
 		addOnPriceCents: row.add_on_price_cents,
 		addOnChips: row.add_on_chips,
@@ -172,33 +182,15 @@ export function createCardRoom(db: D1Database) {
 		async createTournament(fields: TournamentFields, now: Date): Promise<CreateTournamentResult> {
 			const parsed = parseTournamentFields(fields);
 			if (!parsed.ok) return parsed;
-			const t = parsed.settings;
+			const columns = { ...tournamentColumnValues(parsed.settings), created_at: now.toISOString() };
 
 			const row = await db
 				.prepare(
-					`INSERT INTO tournaments (
-						name, starts_at, registration_deadline, buy_in_cents, rebuy_price_cents, rebuy_period,
-						add_on_price_cents, add_on_chips, starting_chips, notes, seat_limit,
-						show_registrant_names, counts_toward_leaderboard, created_at
-					) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					`INSERT INTO tournaments (${Object.keys(columns).join(', ')})
+					VALUES (${Object.keys(columns).map(() => '?').join(', ')})
 					RETURNING ${TOURNAMENT_COLUMNS}`
 				)
-				.bind(
-					t.name,
-					t.startsAt.toISOString(),
-					t.registrationDeadline.toISOString(),
-					t.buyInCents,
-					t.rebuyPriceCents,
-					t.rebuyPeriod,
-					t.addOnPriceCents,
-					t.addOnChips,
-					t.startingChips,
-					t.notes,
-					t.seatLimit,
-					t.showRegistrantNames ? 1 : 0,
-					t.countsTowardLeaderboard ? 1 : 0,
-					now.toISOString()
-				)
+				.bind(...Object.values(columns))
 				.first<TournamentRow>();
 
 			return { ok: true, tournament: toTournament(row!) };
@@ -262,6 +254,8 @@ export function createCardRoom(db: D1Database) {
 		},
 
 		...tournamentLifecycleOperations(db),
+		...tournamentEditOperations(db),
+		...publicRegistrantOperations(db),
 		...registrationOperations(db),
 		...adminRegistrationOperations(db),
 		...playerOperations(db),

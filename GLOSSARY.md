@@ -118,6 +118,10 @@ _Avoid_: Weekly entry, session, game night
 A run of **Weekly Results** whose **Points** add up to one **Series Leaderboard**. Only one Series is current at a time. An **Admin** ends it when they choose, and the next Weekly Result posted starts a new one.
 _Avoid_: Season, league
 
+**Final**:
+A **Series** an **Admin** has ended. No new **Weekly Results** join it, though its existing ones can still be corrected. The Admin can reopen it until the next Weekly Result posted starts a new Series.
+_Avoid_: Closed, completed, past, archived
+
 **Points**:
 What a **Player** earns for playing in a **Weekly Tournament**: one for taking part, plus a bonus for a top finishing place.
 _Avoid_: Score, credits

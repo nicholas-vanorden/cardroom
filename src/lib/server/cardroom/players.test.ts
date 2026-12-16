@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { createCardRoom, type NewPlayerFields } from './index.ts';
+import { createCardRoom, type NewPlayerFields, type PlayerFields } from './index.ts';
 
 const now = new Date('2026-12-18T16:00:00Z');
 
@@ -112,5 +112,104 @@ describe('searching Players', () => {
 		expect(found).toHaveLength(20);
 		expect(found[0]).toBe('Sam Player01');
 		expect(found[19]).toBe('Sam Player20');
+	});
+});
+
+describe('editing a Player', () => {
+	function details(overrides: Partial<PlayerFields> = {}): PlayerFields {
+		return { firstName: 'Grace', lastName: 'Hopper', email: '', phone: '', ...overrides };
+	}
+
+	it("changes a Player's name, email and phone, tidied as when they were added", async () => {
+		const room = createCardRoom(env.DB);
+		const player = await addPlayer({ firstName: 'Grase', lastName: 'Hoper' });
+
+		const result = await room.updatePlayer(
+			player.id,
+			details({ firstName: ' Grace ', lastName: ' Hopper ', email: ' Grace@Navy.MIL ', phone: ' 406-555-0101 ' })
+		);
+
+		const edited = { id: player.id, firstName: 'Grace', lastName: 'Hopper', email: 'grace@navy.mil', phone: '406-555-0101' };
+		expect(result).toEqual({ ok: true, player: edited });
+		expect(await room.getPlayer(player.id)).toEqual(edited);
+	});
+
+	it('requires a first and last name, and a valid email if one is given', async () => {
+		const player = await addPlayer();
+
+		const result = await createCardRoom(env.DB).updatePlayer(
+			player.id,
+			details({ firstName: ' ', lastName: '', email: 'grace at navy' })
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				firstName: 'Enter a first name.',
+				lastName: 'Enter a last name.',
+				email: 'Enter a valid email address, or leave it blank.'
+			}
+		});
+	});
+
+	it('can clear the email and phone, as for a walk-in', async () => {
+		const room = createCardRoom(env.DB);
+		const player = await addPlayer({ email: 'grace@navy.mil' });
+
+		await room.updatePlayer(player.id, details({ email: ' ', phone: ' ' }));
+
+		expect(await room.getPlayer(player.id)).toMatchObject({ email: null, phone: null });
+	});
+
+	it("refuses an email another Player already has, and explains who has it", async () => {
+		const room = createCardRoom(env.DB);
+		await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
+		const grace = await addPlayer({ email: 'grace@navy.mil' });
+
+		const result = await room.updatePlayer(grace.id, details({ email: 'ADA@example.com' }));
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				email: 'Ada Lovelace already has this email. If they are the same person, merge the two Players instead.'
+			}
+		});
+		expect((await room.getPlayer(grace.id))?.email).toBe('grace@navy.mil');
+	});
+
+	it('keeps a Player\'s own email when only their name changes', async () => {
+		const player = await addPlayer({ email: 'grace@navy.mil' });
+
+		const result = await createCardRoom(env.DB).updatePlayer(player.id, details({ firstName: 'Amazing', email: 'grace@navy.mil' }));
+
+		expect(result).toMatchObject({ ok: true, player: { firstName: 'Amazing', email: 'grace@navy.mil' } });
+	});
+
+	it('reports a Player who does not exist', async () => {
+		expect(await createCardRoom(env.DB).updatePlayer(999, details())).toEqual({ ok: false, error: 'Player not found.' });
+	});
+});
+
+describe('listing Players for an Admin', () => {
+	async function namesListed(query: string) {
+		return (await createCardRoom(env.DB).listPlayers(query)).map((p) => `${p.firstName} ${p.lastName}`);
+	}
+
+	it('lists every Player in name order when nothing is searched for', async () => {
+		for (let i = 25; i > 0; i--) await addPlayer({ firstName: 'Sam', lastName: `Player${String(i).padStart(2, '0')}` });
+		await addPlayer({ firstName: 'Ada', lastName: 'Lovelace' });
+
+		const listed = await namesListed(' ');
+
+		expect(listed).toHaveLength(26);
+		expect(listed.slice(0, 3)).toEqual(['Ada Lovelace', 'Sam Player01', 'Sam Player02']);
+	});
+
+	it('narrows the list the same way the Player search does, without its limit', async () => {
+		for (let i = 1; i <= 25; i++) await addPlayer({ firstName: 'Sam', lastName: `Player${String(i).padStart(2, '0')}` });
+		await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'countess@example.com' });
+
+		expect(await namesListed('countess')).toEqual(['Ada Lovelace']);
+		expect(await namesListed('sam player')).toHaveLength(25);
 	});
 });

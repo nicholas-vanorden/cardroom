@@ -1,12 +1,24 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import { cardRoom } from './card-room.ts';
-import type { AdminRegistrant, Player, PlayerErrors, RegistrationFields } from './cardroom/index.ts';
+import type {
+	AdminRegistrant,
+	Player,
+	PlayerErrors,
+	RegistrationFields,
+	RegistrationStatus
+} from './cardroom/index.ts';
 import { tournamentIdParam } from './tournament-id.ts';
+
+/** Where a Player's Registration stands. `waitlistPosition` is null when confirmed. */
+interface Standing {
+	name: string;
+	status: RegistrationStatus;
+	waitlistPosition: number | null;
+}
 
 /** What the admin Tournament page says after an Admin adds or removes a Registration. */
 export type RegistrationMessage =
-	| { kind: 'added'; name: string; status: 'confirmed' | 'waitlisted'; waitlistPosition: number | null }
-	| { kind: 'already registered'; name: string; status: 'confirmed' | 'waitlisted'; waitlistPosition: number | null }
+	| ({ kind: 'added' | 'already registered' } & Standing)
 	| { kind: 'removed'; name: string; promoted: Player[] }
 	| { kind: 'error'; text: string };
 
@@ -53,7 +65,8 @@ export async function addRegistrationAction({ params, request }: RequestEvent<{ 
 			return { registrations: message };
 		}
 		case 'already registered': {
-			const message: RegistrationMessage = { kind: 'already registered', name, ...result };
+			const { status, waitlistPosition } = result;
+			const message: RegistrationMessage = { kind: 'already registered', name, status, waitlistPosition };
 			return { registrations: message };
 		}
 		case 'invalid': {
@@ -62,9 +75,9 @@ export async function addRegistrationAction({ params, request }: RequestEvent<{ 
 			return fail(400, { newRegistrant: { values, errors } });
 		}
 		case 'closed':
-			return fail(400, { registrations: error('Registrations can only be added to a Published Tournament.') });
+			return fail(400, { registrations: errorMessage('Registrations can only be added to a Published Tournament.') });
 		case 'player not found':
-			return fail(400, { registrations: error('That Player no longer exists. Search for them again.') });
+			return fail(400, { registrations: errorMessage('That Player no longer exists. Search for them again.') });
 	}
 }
 
@@ -83,16 +96,16 @@ export async function removeRegistrationAction({ params, request }: RequestEvent
 			return { registrations: message };
 		}
 		case 'already cancelled':
-			return fail(400, { registrations: error('That Registration was already removed or cancelled.') });
+			return fail(400, { registrations: errorMessage('That Registration was already removed or cancelled.') });
 		case 'tournament cancelled':
-			return fail(400, { registrations: error("This Tournament is cancelled, so its Registrations are already void.") });
+			return fail(400, { registrations: errorMessage("This Tournament is cancelled, so its Registrations are already void.") });
 		case 'not found':
-			return fail(404, { registrations: error('That Registration was not found.') });
+			return fail(404, { registrations: errorMessage('That Registration was not found.') });
 	}
 }
 
 const emptyFields: RegistrationFields = { firstName: '', lastName: '', email: '', phone: '' };
 
-function error(text: string): RegistrationMessage {
+function errorMessage(text: string): RegistrationMessage {
 	return { kind: 'error', text };
 }

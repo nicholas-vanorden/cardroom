@@ -192,18 +192,18 @@ export function adminRegistrationOperations(db: D1Database) {
 			const cancellation = cancellationStatements(db, { id: registrationId }, now.toISOString(), {
 				untilStart: false
 			});
-			const results = await db.batch<PlayerRow & { registration_id: number }>([
+			const [before, ...rest] = await db.batch<PlayerRow & { registration_id: number }>([
 				withStatus('waitlisted'),
 				...cancellation,
 				withStatus('confirmed')
 			]);
-			if (results[cancellation.length].meta.changes !== 1) return { outcome: 'already cancelled' };
+			const cancelled = rest[cancellation.length - 1];
+			const after = rest[cancellation.length];
+			if (cancelled.meta.changes !== 1) return { outcome: 'already cancelled' };
 
-			const waitlistedBefore = new Set(results[0].results.map((row) => row.registration_id));
-			const promoted = results
-				.at(-1)!
-				.results.filter((row) => waitlistedBefore.has(row.registration_id))
-				.map(toPlayer);
+			// Promoted: waitlisted before the cancellation, confirmed after it.
+			const waitlistedBefore = new Set(before.results.map((row) => row.registration_id));
+			const promoted = after.results.filter((row) => waitlistedBefore.has(row.registration_id)).map(toPlayer);
 			return { outcome: 'removed', promoted };
 		}
 	};

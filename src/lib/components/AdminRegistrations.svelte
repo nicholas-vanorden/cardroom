@@ -30,6 +30,10 @@
 
 	const fullName = (p: Player) => `${p.firstName} ${p.lastName}`;
 
+	/** "confirmed" or "number 2 on the Waitlist". */
+	const standing = (m: { status: string; waitlistPosition: number | null }) =>
+		m.status === 'confirmed' ? 'confirmed' : `number ${m.waitlistPosition} on the Waitlist`;
+
 	function confirmRemove(registration: Registration) {
 		return (event: SubmitEvent) => {
 			const which = registration.status === 'confirmed' ? 'confirmed seat' : 'Waitlist spot';
@@ -44,15 +48,9 @@
 	{#if message?.kind === 'error'}
 		<p class="message error" role="alert">{message.text}</p>
 	{:else if message?.kind === 'added'}
-		<p class="message success" role="status">
-			{message.name} is
-			{message.status === 'confirmed' ? 'confirmed' : `number ${message.waitlistPosition} on the Waitlist`}.
-		</p>
+		<p class="message success" role="status">{message.name} is {standing(message)}.</p>
 	{:else if message?.kind === 'already registered'}
-		<p class="message error" role="alert">
-			{message.name} is already
-			{message.status === 'confirmed' ? 'confirmed' : `number ${message.waitlistPosition} on the Waitlist`}.
-		</p>
+		<p class="message error" role="alert">{message.name} is already {standing(message)}.</p>
 	{:else if message?.kind === 'removed'}
 		<div class="message success" role="status">
 			<p>Removed {message.name}.</p>

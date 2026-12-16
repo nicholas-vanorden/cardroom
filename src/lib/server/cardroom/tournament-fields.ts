@@ -10,6 +10,7 @@ export interface TournamentSettings {
 	registrationDeadline: Date;
 	buyInCents: number;
 	rebuyPriceCents: number | null;
+	rebuyChips: number | null;
 	rebuyPeriod: string | null;
 	addOnPriceCents: number | null;
 	addOnChips: number | null;
@@ -65,11 +66,16 @@ export function parseTournamentFields(
 	const startsAt = check('startsAt', { value: fromCardRoomLocal(fields.startsAt) }, 'Enter the date and start time.');
 	const buyInCents = check('buyIn', parseDollars(fields.buyIn), 'Enter the Buy-in.');
 	const rebuyPriceCents = check('rebuyPrice', parseDollars(fields.rebuyPrice));
+	const rebuyChips = check('rebuyChips', parseCount(fields.rebuyChips));
 	const addOnPriceCents = check('addOnPrice', parseDollars(fields.addOnPrice));
 	const addOnChips = check('addOnChips', parseCount(fields.addOnChips));
 	const startingChips = check('startingChips', parseCount(fields.startingChips), 'Enter the starting chips.');
 	const seatLimit = check('seatLimit', parseCount(fields.seatLimit), 'Enter the Seat Limit.');
 
+	if (!errors.rebuyPrice && !errors.rebuyChips) {
+		if (rebuyPriceCents !== null && rebuyChips === null) errors.rebuyChips = 'Enter the Rebuy chips too.';
+		if (rebuyPriceCents === null && rebuyChips !== null) errors.rebuyPrice = 'Enter the Rebuy price too.';
+	}
 	if (!errors.addOnPrice && !errors.addOnChips) {
 		if (addOnPriceCents !== null && addOnChips === null) errors.addOnChips = 'Enter the Add-on chips too.';
 		if (addOnPriceCents === null && addOnChips !== null) errors.addOnPrice = 'Enter the Add-on price too.';
@@ -100,6 +106,7 @@ export function parseTournamentFields(
 			registrationDeadline: registrationDeadline!,
 			buyInCents: buyInCents!,
 			rebuyPriceCents,
+			rebuyChips,
 			rebuyPeriod: fields.rebuyPeriod.trim() || null,
 			addOnPriceCents,
 			addOnChips,
@@ -109,5 +116,49 @@ export function parseTournamentFields(
 			showRegistrantNames: fields.showRegistrantNames,
 			countsTowardLeaderboard: fields.countsTowardLeaderboard
 		}
+	};
+}
+
+/**
+ * The `tournaments` columns an Admin sets. Creating and editing a Tournament write them all, and
+ * copying one takes all but the start time and Registration Deadline. A new Tournament field an
+ * Admin sets needs its column here and its value in `tournamentColumnValues`.
+ */
+export const TOURNAMENT_SETTING_COLUMNS = [
+	'name',
+	'starts_at',
+	'registration_deadline',
+	'buy_in_cents',
+	'rebuy_price_cents',
+	'rebuy_chips',
+	'rebuy_period',
+	'add_on_price_cents',
+	'add_on_chips',
+	'starting_chips',
+	'notes',
+	'seat_limit',
+	'show_registrant_names',
+	'counts_toward_leaderboard'
+] as const;
+
+/** The value of each column an Admin sets, from `settings`, as creating and editing write them. */
+export function tournamentColumnValues(
+	settings: TournamentSettings
+): Record<(typeof TOURNAMENT_SETTING_COLUMNS)[number], string | number | null> {
+	return {
+		name: settings.name,
+		starts_at: settings.startsAt.toISOString(),
+		registration_deadline: settings.registrationDeadline.toISOString(),
+		buy_in_cents: settings.buyInCents,
+		rebuy_price_cents: settings.rebuyPriceCents,
+		rebuy_chips: settings.rebuyChips,
+		rebuy_period: settings.rebuyPeriod,
+		add_on_price_cents: settings.addOnPriceCents,
+		add_on_chips: settings.addOnChips,
+		starting_chips: settings.startingChips,
+		notes: settings.notes,
+		seat_limit: settings.seatLimit,
+		show_registrant_names: settings.showRegistrantNames ? 1 : 0,
+		counts_toward_leaderboard: settings.countsTowardLeaderboard ? 1 : 0
 	};
 }

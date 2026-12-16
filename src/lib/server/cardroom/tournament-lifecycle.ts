@@ -1,4 +1,5 @@
 import { fromCardRoomLocal } from '#lib/time.ts';
+import { TOURNAMENT_SETTING_COLUMNS } from './tournament-fields.ts';
 
 /** The outcome of publishing, cancelling or deleting a Tournament: done, or refused with an explanation. */
 export type LifecycleResult = { ok: true } | { ok: false; error: string };
@@ -7,11 +8,11 @@ export type CopyTournamentResult = { ok: true; tournamentId: number } | { ok: fa
 
 /**
  * The columns a copy takes from the original Tournament unchanged: every field an Admin sets,
- * except the start time and Registration Deadline. A new Tournament column an Admin sets
- * belongs here too.
+ * except the start time and Registration Deadline.
  */
-const COPIED_COLUMNS = `name, buy_in_cents, rebuy_price_cents, rebuy_period, add_on_price_cents, add_on_chips,
-	starting_chips, notes, seat_limit, show_registrant_names, counts_toward_leaderboard`;
+const COPIED_COLUMNS = TOURNAMENT_SETTING_COLUMNS.filter(
+	(column) => column !== 'starts_at' && column !== 'registration_deadline'
+).join(', ');
 
 /** The Tournament lifecycle operations of the card room domain module: copy, cancel and delete. */
 export function tournamentLifecycleOperations(db: D1Database) {

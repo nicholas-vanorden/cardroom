@@ -26,7 +26,8 @@
 		{#if tournament.rebuyPriceCents === null}
 			None
 		{:else}
-			{formatDollars(tournament.rebuyPriceCents)}{#if tournament.rebuyPeriod}. {tournament.rebuyPeriod}{/if}
+			{formatDollars(tournament.rebuyPriceCents)}{#if tournament.rebuyChips !== null}
+				for {formatChips(tournament.rebuyChips)} chips{/if}{#if tournament.rebuyPeriod}. {tournament.rebuyPeriod}{/if}
 		{/if}
 	</dd>
 

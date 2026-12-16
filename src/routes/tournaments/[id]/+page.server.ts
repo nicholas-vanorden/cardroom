@@ -13,6 +13,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	return {
 		tournament,
 		seats: await room.getSeats(id),
+		registrants: await room.getPublicRegistrants(id),
 		registrationOpen: await room.isRegistrationOpen(id, new Date()),
 		turnstileSiteKey: turnstileSiteKey()
 	};

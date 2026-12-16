@@ -51,6 +51,10 @@
 	<p><a href="/admin/tournaments/{tournament.id}/results">Post or edit Results</a></p>
 {/if}
 
+{#if tournament.status !== 'cancelled'}
+	<p><a href="/admin/tournaments/{tournament.id}/edit">Edit this Tournament</a></p>
+{/if}
+
 <TournamentDetails {tournament} />
 
 <h2>Settings</h2>

@@ -11,6 +11,7 @@ function fields(overrides: Partial<TournamentFields> = {}): TournamentFields {
 		registrationDeadline: '',
 		buyIn: '60',
 		rebuyPrice: '40',
+		rebuyChips: '20000',
 		rebuyPeriod: 'Rebuys through the first 2 hours',
 		addOnPrice: '20',
 		addOnChips: '10000',
@@ -127,6 +128,7 @@ describe('public Tournament page', () => {
 			registrationDeadline: '2026-12-18T12:00',
 			buyIn: '60.50',
 			rebuyPrice: '40',
+			rebuyChips: '20000',
 			rebuyPeriod: 'Rebuys through level 6',
 			addOnPrice: '20',
 			addOnChips: '10000',
@@ -146,6 +148,7 @@ describe('public Tournament page', () => {
 			registrationDeadline: '2026-12-18T19:00:00.000Z',
 			buyInCents: 6050,
 			rebuyPriceCents: 4000,
+			rebuyChips: 20000,
 			rebuyPeriod: 'Rebuys through level 6',
 			addOnPriceCents: 2000,
 			addOnChips: 10000,
@@ -267,9 +270,26 @@ describe('creating a Tournament', () => {
 		expect(chipsOnly).toEqual({ ok: false, errors: { addOnPrice: 'Enter the Add-on price too.' } });
 	});
 
+	it('refuses a Rebuy price without its chips, and chips without a price', async () => {
+		const room = createCardRoom(env.DB);
+
+		const priceOnly = await room.createTournament(fields({ rebuyPrice: '40', rebuyChips: '' }), now);
+		const chipsOnly = await room.createTournament(fields({ rebuyPrice: '', rebuyChips: '20000' }), now);
+
+		expect(priceOnly).toEqual({ ok: false, errors: { rebuyChips: 'Enter the Rebuy chips too.' } });
+		expect(chipsOnly).toEqual({ ok: false, errors: { rebuyPrice: 'Enter the Rebuy price too.' } });
+	});
+
+	it('keeps the Rebuy chips separate from the starting chips', async () => {
+		const tournament = await createDraft({ startingChips: '25000', rebuyPrice: '40', rebuyChips: '20000' });
+
+		expect(tournament).toMatchObject({ startingChips: 25000, rebuyPriceCents: 4000, rebuyChips: 20000 });
+	});
+
 	it('treats blank Rebuy and Add-on fields as not offered', async () => {
 		const tournament = await createDraft({
 			rebuyPrice: '',
+			rebuyChips: '',
 			rebuyPeriod: '',
 			addOnPrice: '',
 			addOnChips: ''
@@ -277,6 +297,7 @@ describe('creating a Tournament', () => {
 
 		expect(tournament).toMatchObject({
 			rebuyPriceCents: null,
+			rebuyChips: null,
 			rebuyPeriod: null,
 			addOnPriceCents: null,
 			addOnChips: null

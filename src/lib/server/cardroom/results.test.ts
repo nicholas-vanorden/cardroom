@@ -15,6 +15,7 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 		registrationDeadline: '',
 		buyIn: '60',
 		rebuyPrice: '40',
+		rebuyChips: '20000',
 		rebuyPeriod: 'First 4 levels',
 		addOnPrice: '20',
 		addOnChips: '10000',
@@ -391,7 +392,7 @@ describe('totals and the Prize Pool', () => {
 
 	it('totals nothing for Rebuys and Add-ons when the Tournament offered none', async () => {
 		const room = createCardRoom(env.DB);
-		const tournament = await createPublished({ buyIn: '25', rebuyPrice: '', rebuyPeriod: '', addOnPrice: '', addOnChips: '' });
+		const tournament = await createPublished({ buyIn: '25', rebuyPrice: '', rebuyChips: '', rebuyPeriod: '', addOnPrice: '', addOnChips: '' });
 		const ada = await registerPlayer(tournament.id, 'Ada', 'Lovelace');
 
 		await room.saveResults(tournament.id, [entry(ada)], afterPlay);

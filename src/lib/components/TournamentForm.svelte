@@ -82,8 +82,18 @@
 				value={values.rebuyPrice}
 				aria-invalid={!!errors.rebuyPrice}
 			/>
-			<span class="hint">Leave blank if Rebuys aren't offered.</span>
 			{@render error('rebuyPrice')}
+		</label>
+		<label>
+			Rebuy chips
+			<input
+				name="rebuyChips"
+				inputmode="numeric"
+				value={values.rebuyChips}
+				aria-invalid={!!errors.rebuyChips}
+			/>
+			<span class="hint">What a Rebuy buys, which may differ from the starting chips.</span>
+			{@render error('rebuyChips')}
 		</label>
 		<label>
 			Rebuy Period
@@ -93,6 +103,7 @@
 				placeholder="Rebuys through the first 2 hours"
 			/>
 		</label>
+		<span class="hint">Leave the price and chips blank if Rebuys aren't offered.</span>
 	</fieldset>
 
 	<fieldset>

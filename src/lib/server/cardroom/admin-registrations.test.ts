@@ -143,6 +143,23 @@ describe('matching a Player by email', () => {
 		expect(await unsentEmails()).toEqual(['confirmation: ada@example.com', 'confirmation: ada@example.com']);
 	});
 
+	it('keeps the Player\'s saved phone when the Admin leaves it blank', async () => {
+		const room = createCardRoom(env.DB);
+		const earlier = await createPublished({ name: 'Earlier Game' });
+		const tournament = await createPublished();
+		await room.register(earlier.id, { ...online('ada@example.com'), phone: '406-555-0100' }, beforeDeadline);
+
+		await room.addRegistration(
+			tournament.id,
+			phoneIn('Ada', { email: 'ada@example.com' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		const [registration] = await room.listRegistrations(tournament.id);
+		expect(registration.player.phone).toBe('406-555-0100');
+	});
+
 	it('tells the Admin a Player is already registered, and adds nothing', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished({ seatLimit: '1' });

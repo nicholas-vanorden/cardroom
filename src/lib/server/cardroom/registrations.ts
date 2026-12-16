@@ -172,7 +172,7 @@ export function registrationOperations(db: D1Database) {
 						ON CONFLICT (email) DO UPDATE SET
 							first_name = excluded.first_name,
 							last_name = excluded.last_name,
-							phone = excluded.phone`
+							phone = COALESCE(excluded.phone, players.phone)`
 					)
 					.bind(firstName, lastName, email, phone, at),
 				db

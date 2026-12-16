@@ -56,7 +56,7 @@ export function adminRegistrationOperations(db: D1Database) {
 	/**
 	 * The Player a Registration is for: the picked one, or the one entered by hand. An entered
 	 * email is matched as online Registration matches it: a Player who already has it is used,
-	 * with their name and phone updated to what was entered.
+	 * with their name updated to what was entered, and their phone too unless it was left blank.
 	 */
 	async function resolvePlayer(
 		registrant: AdminRegistrant,
@@ -79,7 +79,7 @@ export function adminRegistrationOperations(db: D1Database) {
 				ON CONFLICT (email) DO UPDATE SET
 					first_name = excluded.first_name,
 					last_name = excluded.last_name,
-					phone = excluded.phone
+					phone = COALESCE(excluded.phone, players.phone)
 				RETURNING id, email`
 			)
 			.bind(firstName, lastName, email, phone, at)

@@ -110,7 +110,7 @@
 
 			<form method="POST" action="?/addRegistration" class="card">
 				<h4>A new Player, or one entered by email</h4>
-				<p class="hint">If the email matches a Player, it's them, with their name and phone updated.</p>
+				<p class="hint">If the email matches a Player, it's them, with their name updated, and their phone too if you enter one.</p>
 				{@render field('firstName', 'First name')}
 				{@render field('lastName', 'Last name')}
 				{@render field('email', 'Email', 'email', true)}

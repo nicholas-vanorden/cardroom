@@ -26,8 +26,7 @@
 		{#if tournament.rebuyPriceCents === null}
 			None
 		{:else}
-			{formatDollars(tournament.rebuyPriceCents)}{#if tournament.rebuyChips !== null}
-				for {formatChips(tournament.rebuyChips)} chips{/if}{#if tournament.rebuyPeriod}. {tournament.rebuyPeriod}{/if}
+			{formatDollars(tournament.rebuyPriceCents)}{#if tournament.rebuyChips !== null}{' '}for {formatChips(tournament.rebuyChips)} chips{/if}{#if tournament.rebuyPeriod}. {tournament.rebuyPeriod}{/if}
 		{/if}
 	</dd>
 
@@ -44,8 +43,7 @@
 		<dt>Dealer Appreciation</dt>
 		<dd>
 			{formatDollars(tournament.dealerAppreciationPriceCents)} for {formatChips(tournament.dealerAppreciationChips)} chips,
-			with the Buy-in{#if tournament.dealerAppreciationWithRebuys}
-				and with each Rebuy{/if}. Optional; it goes to the dealers.
+			with the Buy-in{#if tournament.dealerAppreciationWithRebuys}{' '}and with each Rebuy{/if}. Optional; it goes to the dealers.
 		</dd>
 	{/if}
 

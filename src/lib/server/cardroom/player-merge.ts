@@ -1,3 +1,4 @@
+import { formatCalendarDate } from '#lib/weekly.ts';
 import { PLAYER_COLUMNS, type PlayerRow } from './players.ts';
 
 export type MergePlayersResult = { ok: true } | { ok: false; error: string };
@@ -69,19 +70,30 @@ export function playerMergeOperations(db: D1Database) {
 			]
 		},
 
-		// Weekly Results. Moving a Player's places (and so their Points) to the survivor is #23; until
-		// then a duplicate on any Weekly Result is refused, so a merge never loses Points.
+		// Weekly Result entries, and with them their Points. A Player is on a Weekly Result at most once.
 		{
 			async refusal(pair) {
-				const onWeeklyResult = await db
-					.prepare(`SELECT 1 FROM weekly_result_players WHERE player_id = ? LIMIT 1`)
-					.bind(pair.duplicateId)
-					.first();
-				return onWeeklyResult
-					? `${pair.duplicateName} is on a Weekly Result, and Players on Weekly Results cannot be merged yet.`
-					: null;
+				const shared = await db
+					.prepare(
+						`SELECT w.name, r.date FROM weekly_result_players d
+						JOIN weekly_result_players s ON s.weekly_result_id = d.weekly_result_id AND s.player_id = ?
+						JOIN weekly_results r ON r.id = d.weekly_result_id
+						JOIN weekly_tournaments w ON w.id = r.weekly_tournament_id
+						WHERE d.player_id = ?
+						ORDER BY r.date, r.id
+						LIMIT 1`
+					)
+					.bind(pair.survivorId, pair.duplicateId)
+					.first<{ name: string; date: string }>();
+				return shared === null
+					? null
+					: `${pair.duplicateName} and ${pair.survivorName} are both on the ${shared.name} Weekly Result for ${formatCalendarDate(shared.date)}. Fix that Weekly Result first, so only one of them is on it.`;
 			},
-			moves: () => []
+			moves: (pair) => [
+				db
+					.prepare(`UPDATE weekly_result_players SET player_id = ? WHERE player_id = ?`)
+					.bind(pair.survivorId, pair.duplicateId)
+			]
 		}
 	];
 

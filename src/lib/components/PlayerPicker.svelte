@@ -9,11 +9,14 @@
 
 	let {
 		onpick,
-		exclude = []
+		exclude = [],
+		allowNew = true
 	}: {
 		onpick: (player: Player) => void;
 		/** IDs of Players already chosen; they're shown but can't be picked again. */
 		exclude?: number[];
+		/** Whether to offer adding a new Player; without it, the picker only searches. */
+		allowNew?: boolean;
 	} = $props();
 
 	let query = $state('');
@@ -105,7 +108,7 @@
 		{#if searchFailed}
 			<p class="error" role="alert">The search didn't work. Try again.</p>
 		{:else if query.trim() !== '' && found.length === 0}
-			<p class="hint">No Players found. Add them below as a new Player.</p>
+			<p class="hint">No Players found.{#if allowNew} Add them below as a new Player.{/if}</p>
 		{/if}
 		{#if found.length > 0}
 			<ul>
@@ -126,39 +129,41 @@
 		{/if}
 	</div>
 
-	<fieldset class="new">
-		<legend>Or add a new Player</legend>
-		<label>
-			First name
-			<input
-				bind:value={newPlayer.firstName}
-				onkeydown={onEnter(addNew)}
-				aria-invalid={!!errors.firstName}
-			/>
-			{#if errors.firstName}<span class="error">{errors.firstName}</span>{/if}
-		</label>
-		<label>
-			Last name
-			<input
-				bind:value={newPlayer.lastName}
-				onkeydown={onEnter(addNew)}
-				aria-invalid={!!errors.lastName}
-			/>
-			{#if errors.lastName}<span class="error">{errors.lastName}</span>{/if}
-		</label>
-		<label>
-			Email <small>(optional)</small>
-			<input
-				type="email"
-				bind:value={newPlayer.email}
-				onkeydown={onEnter(addNew)}
-				aria-invalid={!!errors.email}
-			/>
-			{#if errors.email}<span class="error">{errors.email}</span>{/if}
-		</label>
-		<button type="button" onclick={addNew} disabled={adding}>Add new Player</button>
-		{#if addFailed}<p class="error" role="alert">The Player couldn't be added. Try again.</p>{/if}
-	</fieldset>
+	{#if allowNew}
+		<fieldset class="new">
+			<legend>Or add a new Player</legend>
+			<label>
+				First name
+				<input
+					bind:value={newPlayer.firstName}
+					onkeydown={onEnter(addNew)}
+					aria-invalid={!!errors.firstName}
+				/>
+				{#if errors.firstName}<span class="error">{errors.firstName}</span>{/if}
+			</label>
+			<label>
+				Last name
+				<input
+					bind:value={newPlayer.lastName}
+					onkeydown={onEnter(addNew)}
+					aria-invalid={!!errors.lastName}
+				/>
+				{#if errors.lastName}<span class="error">{errors.lastName}</span>{/if}
+			</label>
+			<label>
+				Email <small>(optional)</small>
+				<input
+					type="email"
+					bind:value={newPlayer.email}
+					onkeydown={onEnter(addNew)}
+					aria-invalid={!!errors.email}
+				/>
+				{#if errors.email}<span class="error">{errors.email}</span>{/if}
+			</label>
+			<button type="button" onclick={addNew} disabled={adding}>Add new Player</button>
+			{#if addFailed}<p class="error" role="alert">The Player couldn't be added. Try again.</p>{/if}
+		</fieldset>
+	{/if}
 </div>
 
 <style>

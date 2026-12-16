@@ -1,3 +1,4 @@
+import { adminRegistrationOperations } from './admin-registrations.ts';
 import { cancellationOperations } from './cancellations.ts';
 import { leaderboardOperations } from './leaderboard.ts';
 import { outboxOperations } from './outbox.ts';
@@ -33,6 +34,7 @@ export type {
 } from './results.ts';
 export type * from './weekly-tournaments.ts';
 export type { CancelState, CancelView } from './cancellations.ts';
+export type * from './admin-registrations.ts';
 export type * from './public-results.ts';
 export type { Leaderboard, LeaderboardPlayer, LeaderboardRow } from './leaderboard.ts';
 export type * from './weekly-results.ts';
@@ -261,6 +263,7 @@ export function createCardRoom(db: D1Database) {
 
 		...tournamentLifecycleOperations(db),
 		...registrationOperations(db),
+		...adminRegistrationOperations(db),
 		...playerOperations(db),
 		...playerMergeOperations(db),
 		...resultOperations(db),

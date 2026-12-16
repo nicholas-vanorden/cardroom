@@ -93,7 +93,7 @@ export interface Seats {
 }
 
 /** A random, unguessable token for a Registration's cancel link. */
-function newCancelToken(): string {
+export function newCancelToken(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(32));
 	return btoa(String.fromCharCode(...bytes))
 		.replaceAll('+', '-')
@@ -116,7 +116,7 @@ export const REGISTRATION_EMAIL_FIELDS = `'tournamentId', t.id,
  * A statement that queues a confirmation email for each Registration `r` matching `where`,
  * which uses the parameters after `now`.
  */
-function queueConfirmation(db: D1Database, where: string, now: string, ...params: unknown[]) {
+export function queueConfirmation(db: D1Database, where: string, now: string, ...params: unknown[]) {
 	return db
 		.prepare(
 			`INSERT INTO outbox_emails (recipient, kind, data, created_at)

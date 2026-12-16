@@ -1,3 +1,4 @@
+import { addRegistrationAction, removeRegistrationAction } from '#lib/server/admin-registration-form.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { tournamentIdParam } from '#lib/server/tournament-id.ts';
 import { addCardRoomDays, cardRoomDateTime } from '#lib/time.ts';
@@ -9,10 +10,15 @@ export const load: PageServerLoad = async ({ params }) => {
 	const room = cardRoom();
 	const tournament = await room.getTournament(id);
 	if (!tournament) error(404, 'Tournament not found');
-	const [seats, postedResults] = await Promise.all([room.getSeats(id), room.getResults(id)]);
+	const [seats, postedResults, registrations] = await Promise.all([
+		room.getSeats(id),
+		room.getResults(id),
+		room.listRegistrations(id)
+	]);
 	return {
 		tournament,
 		seats,
+		registrations,
 		hasResults: postedResults !== null,
 		// Weekly games are the usual reason to copy, so suggest the same time a week later.
 		copyStartsAt: addCardRoomDays(cardRoomDateTime(tournament.startsAt), 7)
@@ -47,5 +53,8 @@ export const actions: Actions = {
 		const result = await cardRoom().deleteDraft(tournamentIdParam(params.id));
 		if (!result.ok) return fail(400, { error: result.error });
 		redirect(303, '/admin');
-	}
+	},
+
+	addRegistration: addRegistrationAction,
+	removeRegistration: removeRegistrationAction
 };

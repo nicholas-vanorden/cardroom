@@ -1,6 +1,7 @@
 import { cardRoomDate } from '#lib/time.ts';
 import { toPlayer, type Player, type PlayerRow } from './players.ts';
 import { placeLabel } from './results.ts';
+import { findSeries, SERIES_COLUMNS, toSeries, type Series, type SeriesRow } from './series.ts';
 import { parseCount } from './tournament-fields.ts';
 
 /** One Player on a Weekly Result, as the admin form submits it. */
@@ -45,14 +46,6 @@ export interface WeeklyResult {
 	seriesNumber: number;
 	/** Cashing Players by place, then the rest by name. */
 	players: WeeklyResultPlayer[];
-}
-
-/** A Series as the admin list shows it. */
-export interface Series {
-	id: number;
-	number: number;
-	/** Whether this is the Series new Weekly Results go into. */
-	current: boolean;
 }
 
 /** A Weekly Result as the admin list shows it. */
@@ -316,11 +309,12 @@ export function weeklyResultOperations(db: D1Database) {
 			};
 		},
 
-		/** The current Series' Leaderboard, or null when no Series is current. */
-		async getSeriesLeaderboard(): Promise<SeriesLeaderboard | null> {
-			const series = await db
-				.prepare(`SELECT id, number FROM series WHERE ended_at IS NULL`)
-				.first<{ id: number; number: number }>();
+		/**
+		 * The Series Leaderboard of the Series with that number, or by default of the current Series, or
+		 * when none is current of the most recent one. Null when there's no such Series.
+		 */
+		async getSeriesLeaderboard(seriesNumber?: number): Promise<SeriesLeaderboard | null> {
+			const series = await findSeries(db, seriesNumber);
 			if (!series) return null;
 
 			const { results } = await db
@@ -363,14 +357,14 @@ export function weeklyResultOperations(db: D1Database) {
 				const tied = playersWith.get(total.points)! > 1;
 				return { rank, rankLabel: `${tied ? 'T-' : ''}${rank}`, ...total };
 			});
-			return { series: { id: series.id, number: series.number, current: true }, rows };
+			return { series, rows };
 		},
 
 		/** Every Weekly Result, grouped by Series, newest Series first and newest Weekly Result first. */
 		async listWeeklyResultsBySeries(): Promise<SeriesWeeklyResults[]> {
 			const { results } = await db
 				.prepare(
-					`SELECT s.id AS series_id, s.number, s.ended_at IS NULL AS current,
+					`SELECT ${SERIES_COLUMNS},
 						r.id, r.date, w.id AS weekly_tournament_id, w.name,
 						(SELECT count(*) FROM weekly_result_players p WHERE p.weekly_result_id = r.id) AS players
 					FROM series s
@@ -378,23 +372,22 @@ export function weeklyResultOperations(db: D1Database) {
 					JOIN weekly_tournaments w ON w.id = r.weekly_tournament_id
 					ORDER BY s.number DESC, r.date DESC, w.start_time DESC, r.id DESC`
 				)
-				.all<{
-					series_id: number;
-					number: number;
-					current: number;
-					id: number;
-					date: string;
-					weekly_tournament_id: number;
-					name: string;
-					players: number;
-				}>();
+				.all<
+					SeriesRow & {
+						id: number;
+						date: string;
+						weekly_tournament_id: number;
+						name: string;
+						players: number;
+					}
+				>();
 
 			const groups: SeriesWeeklyResults[] = [];
 			for (const row of results) {
 				let group = groups.at(-1);
 				if (group?.series.id !== row.series_id) {
 					group = {
-						series: { id: row.series_id, number: row.number, current: row.current === 1 },
+						series: toSeries(row),
 						weeklyResults: []
 					};
 					groups.push(group);

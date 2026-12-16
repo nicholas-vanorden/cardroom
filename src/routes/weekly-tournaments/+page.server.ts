@@ -1,4 +1,5 @@
 import { cardRoom } from '#lib/server/card-room.ts';
+import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import type { PageServerLoad } from './$types';
 
@@ -9,11 +10,22 @@ function reserveSeatContact(): { name: string; number: string } | null {
 	return name && number ? { name, number } : null;
 }
 
-export const load: PageServerLoad = async () => {
+/** The Series number picked with `?series=`, or undefined for the default Series. */
+function seriesParam(url: URL): number | undefined {
+	const param = url.searchParams.get('series');
+	if (param === null || param === '') return undefined;
+	if (!/^\d+$/.test(param)) error(404, 'Series not found');
+	return Number(param);
+}
+
+export const load: PageServerLoad = async ({ url }) => {
 	const room = cardRoom();
-	const [weeklyTournaments, leaderboard] = await Promise.all([
+	const seriesNumber = seriesParam(url);
+	const [weeklyTournaments, series, leaderboard] = await Promise.all([
 		room.listPublicWeeklyTournaments(),
-		room.getSeriesLeaderboard()
+		room.listSeries(),
+		room.getSeriesLeaderboard(seriesNumber)
 	]);
-	return { weeklyTournaments, contact: reserveSeatContact(), leaderboard };
+	if (seriesNumber !== undefined && !leaderboard) error(404, 'Series not found');
+	return { weeklyTournaments, contact: reserveSeatContact(), series, leaderboard };
 };

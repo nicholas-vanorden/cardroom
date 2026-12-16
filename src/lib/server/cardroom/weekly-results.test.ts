@@ -52,7 +52,14 @@ describe('posting a Weekly Result', () => {
 
 		expect(await createCardRoom(env.DB).listWeeklyResultsBySeries()).toEqual([
 			{
-				series: { id: expect.any(Number), number: 1, current: true },
+				series: {
+					id: expect.any(Number),
+					number: 1,
+					current: true,
+					firstDate: '2026-12-13',
+					lastDate: '2026-12-13',
+					label: 'Series 1 · Dec 13, 2026'
+				},
 				weeklyResults: [
 					{ id, weeklyTournament: { id: sunday.id, name: 'Sunday Noon' }, date: '2026-12-13', players: 2 }
 				]
@@ -418,7 +425,14 @@ describe('Series Leaderboard', () => {
 		const board = await room.getSeriesLeaderboard();
 
 		expect(board).toEqual({
-			series: { id: expect.any(Number), number: 1, current: true },
+			series: {
+				id: expect.any(Number),
+				number: 1,
+				current: true,
+				firstDate: '2026-12-06',
+				lastDate: '2026-12-13',
+				label: 'Series 1 · Dec 6 – Dec 13, 2026'
+			},
 			rows: [
 				{ rank: 1, rankLabel: '1', playerId: alan.id, firstName: 'Alan', lastName: 'Turing', points: 25, played: 3, cashes: 3, wins: 1 },
 				{ rank: 2, rankLabel: '2', playerId: ada.id, firstName: 'Ada', lastName: 'Lovelace', points: 22, played: 2, cashes: 2, wins: 2 },

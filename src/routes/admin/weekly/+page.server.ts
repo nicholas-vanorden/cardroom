@@ -1,6 +1,7 @@
 import { cardRoom } from '#lib/server/card-room.ts';
+import { fail } from '@sveltejs/kit';
 import type { RemoveWeeklyTournamentOutcome } from '#lib/server/cardroom/index.ts';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
 /** What the remove action just did, from the URL it redirected to, so the Admin is told which. */
 function removal(url: URL): { removed: RemoveWeeklyTournamentOutcome; name: string } | null {
@@ -16,4 +17,18 @@ export const load: PageServerLoad = async ({ url }) => {
 		room.listWeeklyResultsBySeries()
 	]);
 	return { weeklyTournaments, weeklyResults, removal: removal(url) };
+};
+
+export const actions: Actions = {
+	endSeries: async () => {
+		const outcome = await cardRoom().endCurrentSeries(new Date());
+		if (!outcome.ok) return fail(409, { seriesError: outcome.error });
+	},
+
+	reopenSeries: async ({ request }) => {
+		const id = Number((await request.formData()).get('seriesId'));
+		if (!Number.isInteger(id)) return fail(400, { seriesError: 'Series not found.' });
+		const outcome = await cardRoom().reopenSeries(id);
+		if (!outcome.ok) return fail(409, { seriesError: outcome.error });
+	}
 };

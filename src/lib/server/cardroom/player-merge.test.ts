@@ -147,7 +147,7 @@ describe('merging a duplicate Player into a surviving Player', () => {
 		expect(result).toEqual({ ok: true });
 		expect(await lineup(upcoming)).toEqual([[survivor, 'confirmed']]);
 	});
-	it("moves the duplicate's Weekly Result entries to the survivor, keeping each place", async () => {
+	it("moves the duplicate's places on Weekly Results to the survivor, keeping each place", async () => {
 		const room = createCardRoom(env.DB);
 		const survivor = await addPlayer('Ada', 'Lovelace');
 		const duplicate = await addPlayer('Ada', 'King');
@@ -308,7 +308,7 @@ describe('after a merge', () => {
 			['3', 'Ada Lovelace', 8, 1, 1, 0]
 		]);
 
-		await room.mergePlayers(duplicate, survivor);
+		expect(await room.mergePlayers(duplicate, survivor)).toEqual({ ok: true });
 
 		expect(await rows()).toEqual([
 			['T-1', 'Ada Lovelace', 19, 2, 2, 1],

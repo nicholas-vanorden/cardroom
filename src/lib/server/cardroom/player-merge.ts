@@ -70,7 +70,7 @@ export function playerMergeOperations(db: D1Database) {
 			]
 		},
 
-		// Weekly Result entries, and with them their Points. A Player is on a Weekly Result at most once.
+		// Places on Weekly Results, and with them Points. A Player is on a Weekly Result at most once.
 		{
 			async refusal(pair) {
 				const shared = await db

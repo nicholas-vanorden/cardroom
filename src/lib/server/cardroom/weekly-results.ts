@@ -139,13 +139,21 @@ export function weeklyResultOperations(db: D1Database) {
 		const placeErrors: Record<number, string> = {};
 
 		const idText = fields.weeklyTournamentId.trim();
+		// A Retired Weekly Tournament takes no new Weekly Results, but one it already has can be edited.
 		const weekly = /^\d+$/.test(idText)
 			? await db
-					.prepare(`SELECT id, name FROM weekly_tournaments WHERE id = ?`)
-					.bind(Number(idText))
-					.first<{ id: number; name: string }>()
+					.prepare(
+						`SELECT id, name, retired,
+							id IN (SELECT weekly_tournament_id FROM weekly_results WHERE id = ?) AS already_its_own
+						FROM weekly_tournaments WHERE id = ?`
+					)
+					.bind(id, Number(idText))
+					.first<{ id: number; name: string; retired: number; already_its_own: number }>()
 			: null;
 		if (!weekly) errors.weeklyTournamentId = 'Choose a Weekly Tournament.';
+		else if (weekly.retired === 1 && weekly.already_its_own === 0) {
+			errors.weeklyTournamentId = `${weekly.name} is Retired. Restore it to post Weekly Results for it.`;
+		}
 
 		const date = fields.date.trim();
 		if (date === '') errors.date = 'Enter the date it was played.';

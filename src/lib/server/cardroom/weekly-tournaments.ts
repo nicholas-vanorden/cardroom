@@ -20,13 +20,25 @@ export interface WeeklyTournament {
 	/** Card Room wall-clock time, "HH:mm". */
 	startTime: string;
 	note: string;
+	/** No longer held: off the public page and out of the choices for a new Weekly Result. */
+	retired: boolean;
 }
 
 export type SaveWeeklyTournamentResult =
 	| { ok: true; weeklyTournament: WeeklyTournament }
 	| { ok: false; errors: WeeklyTournamentFieldErrors };
 
-export type DeleteWeeklyTournamentResult = { ok: true } | { ok: false; error: string };
+/**
+ * What removing a Weekly Tournament did: one with Weekly Results is retired, so its Points still
+ * count, and one with none is deleted.
+ */
+export type RemoveWeeklyTournamentOutcome = 'retired' | 'deleted';
+
+export type RemoveWeeklyTournamentResult =
+	| { ok: true; removed: RemoveWeeklyTournamentOutcome; name: string }
+	| { ok: false; error: string };
+
+export type RestoreWeeklyTournamentResult = { ok: true } | { ok: false; error: string };
 
 export type EditWeeklyTournamentResult = SaveWeeklyTournamentResult | { ok: false; error: string };
 
@@ -36,9 +48,10 @@ interface WeeklyTournamentRow {
 	day_of_week: number;
 	start_time: string;
 	note: string;
+	retired: number;
 }
 
-const COLUMNS = 'id, name, day_of_week, start_time, note';
+const COLUMNS = 'id, name, day_of_week, start_time, note, retired';
 
 /** The week reads Sunday first, then by start time. */
 const WEEK_ORDER = 'ORDER BY day_of_week, start_time, name, id';
@@ -49,7 +62,8 @@ function toWeeklyTournament(row: WeeklyTournamentRow): WeeklyTournament {
 		name: row.name,
 		dayOfWeek: row.day_of_week,
 		startTime: row.start_time,
-		note: row.note
+		note: row.note,
+		retired: row.retired === 1
 	};
 }
 
@@ -59,6 +73,8 @@ interface WeeklyTournamentSettings {
 	startTime: string;
 	note: string;
 }
+
+const NOT_FOUND = 'Weekly Tournament not found.';
 
 const DAY_OF_WEEK = /^[0-6]$/;
 const WALL_CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -88,9 +104,10 @@ function parseWeeklyTournamentFields(
 
 /** Weekly Tournament operations, over the card room's D1 database. */
 export function weeklyTournaments(db: D1Database) {
-	async function listInWeekOrder(): Promise<WeeklyTournament[]> {
+	async function listInWeekOrder(where = '', ...bindings: unknown[]): Promise<WeeklyTournament[]> {
 		const { results } = await db
-			.prepare(`SELECT ${COLUMNS} FROM weekly_tournaments ${WEEK_ORDER}`)
+			.prepare(`SELECT ${COLUMNS} FROM weekly_tournaments ${where} ${WEEK_ORDER}`)
+			.bind(...bindings)
 			.all<WeeklyTournamentRow>();
 		return results.map(toWeeklyTournament);
 	}
@@ -128,25 +145,46 @@ export function weeklyTournaments(db: D1Database) {
 				)
 				.bind(w.name, w.dayOfWeek, w.startTime, w.note, id)
 				.first<WeeklyTournamentRow>();
-			if (!row) return { ok: false, error: 'Weekly Tournament not found.' };
+			if (!row) return { ok: false, error: NOT_FOUND };
 			return { ok: true, weeklyTournament: toWeeklyTournament(row) };
 		},
 
 		/**
-		 * Deletes a Weekly Tournament. One with Weekly Results is refused, so its Points still count;
-		 * retiring it instead comes later.
+		 * Removes a Weekly Tournament. One with Weekly Results is retired, so its Points still count;
+		 * one with none is deleted.
 		 */
-		async deleteWeeklyTournament(id: number): Promise<DeleteWeeklyTournamentResult> {
-			const used = await db
-				.prepare(
-					`SELECT name FROM weekly_tournaments w
-					WHERE id = ? AND EXISTS (SELECT 1 FROM weekly_results r WHERE r.weekly_tournament_id = w.id)`
-				)
+		async removeWeeklyTournament(id: number): Promise<RemoveWeeklyTournamentResult> {
+			const [retired, deleted] = await db.batch<{ name: string }>([
+				db
+					.prepare(
+						`UPDATE weekly_tournaments SET retired = 1
+						WHERE id = ? AND EXISTS (SELECT 1 FROM weekly_results r WHERE r.weekly_tournament_id = weekly_tournaments.id)
+						RETURNING name`
+					)
+					.bind(id),
+				db
+					.prepare(
+						`DELETE FROM weekly_tournaments
+						WHERE id = ? AND NOT EXISTS (SELECT 1 FROM weekly_results r WHERE r.weekly_tournament_id = weekly_tournaments.id)
+						RETURNING name`
+					)
+					.bind(id)
+			]);
+			if (retired.results[0]) return { ok: true, removed: 'retired', name: retired.results[0].name };
+			if (deleted.results[0]) return { ok: true, removed: 'deleted', name: deleted.results[0].name };
+			return { ok: false, error: NOT_FOUND };
+		},
+
+		/** Restores a Retired Weekly Tournament, putting it back on the public page and open to new Weekly Results. */
+		async restoreWeeklyTournament(id: number): Promise<RestoreWeeklyTournamentResult> {
+			const { meta } = await db
+				.prepare(`UPDATE weekly_tournaments SET retired = 0 WHERE id = ? AND retired = 1`)
 				.bind(id)
-				.first<{ name: string }>();
-			if (used) return { ok: false, error: `${used.name} has Weekly Results, so it can’t be deleted.` };
-			const { meta } = await db.prepare(`DELETE FROM weekly_tournaments WHERE id = ?`).bind(id).run();
-			return meta.changes === 1 ? { ok: true } : { ok: false, error: 'Weekly Tournament not found.' };
+				.run();
+			if (meta.changes === 1) return { ok: true };
+
+			const row = await db.prepare(`SELECT name FROM weekly_tournaments WHERE id = ?`).bind(id).first<{ name: string }>();
+			return { ok: false, error: row ? `${row.name} isn’t Retired.` : NOT_FOUND };
 		},
 
 		/** A Weekly Tournament as an Admin sees it, or null if there's none with that ID. */
@@ -158,13 +196,20 @@ export function weeklyTournaments(db: D1Database) {
 			return row ? toWeeklyTournament(row) : null;
 		},
 
-		/** Every Weekly Tournament, as an Admin sees them, in day-of-week order. */
-		listWeeklyTournaments: listInWeekOrder,
+		/** Every Weekly Tournament, Retired ones included, as an Admin sees them, in day-of-week order. */
+		listWeeklyTournaments: () => listInWeekOrder(),
+
+		/** The Weekly Tournaments on the public page: those not Retired, in day-of-week order. */
+		listPublicWeeklyTournaments: () => listInWeekOrder('WHERE retired = 0'),
 
 		/**
-		 * The Weekly Tournaments on the public page, in day-of-week order. For now that's all of
-		 * them; Retired ones will be left off once retiring exists.
+		 * The Weekly Tournaments a Weekly Result can be posted for, in day-of-week order: those not
+		 * Retired, plus, when editing (`weeklyResultId` set), the Weekly Result's own even if Retired.
 		 */
-		listPublicWeeklyTournaments: listInWeekOrder
+		listWeeklyTournamentChoices: (weeklyResultId: number | null) =>
+			listInWeekOrder(
+				'WHERE retired = 0 OR id = (SELECT weekly_tournament_id FROM weekly_results WHERE id = ?)',
+				weeklyResultId
+			)
 	};
 }

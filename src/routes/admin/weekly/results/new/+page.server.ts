@@ -7,7 +7,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async () => {
 	const room = cardRoom();
 	const now = new Date();
-	const weeklyTournaments = await room.listWeeklyTournaments();
+	const weeklyTournaments = await room.listWeeklyTournamentChoices(null);
 	const defaultDates: Record<number, string> = {};
 	for (const weekly of weeklyTournaments) {
 		defaultDates[weekly.id] = (await room.defaultWeeklyResultDate(weekly.id, now))!;

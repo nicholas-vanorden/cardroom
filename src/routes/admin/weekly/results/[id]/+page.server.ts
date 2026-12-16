@@ -7,11 +7,12 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const room = cardRoom();
-	const weeklyResult = await room.getWeeklyResult(weeklyResultIdParam(params.id));
+	const id = weeklyResultIdParam(params.id);
+	const weeklyResult = await room.getWeeklyResult(id);
 	if (!weeklyResult) error(404, 'Weekly Result not found');
 	return {
 		weeklyResult,
-		weeklyTournaments: await room.listWeeklyTournaments(),
+		weeklyTournaments: await room.listWeeklyTournamentChoices(id),
 		today: cardRoomDate(new Date()),
 		initial: {
 			weeklyTournamentId: String(weeklyResult.weeklyTournament.id),

@@ -21,12 +21,19 @@ export const actions: Actions = {
 		redirect(303, '/admin/weekly');
 	},
 
-	delete: async ({ params }) => {
+	/** Retires it if it has Weekly Results, deletes it otherwise, and tells the Admin which. */
+	remove: async ({ params }) => {
+		const result = await cardRoom().removeWeeklyTournament(weeklyTournamentIdParam(params.id));
+		if (!result.ok) error(404, result.error);
+		redirect(303, `/admin/weekly?${new URLSearchParams({ removed: result.removed, name: result.name })}`);
+	},
+
+	restore: async ({ params }) => {
 		const id = weeklyTournamentIdParam(params.id);
-		const result = await cardRoom().deleteWeeklyTournament(id);
+		const result = await cardRoom().restoreWeeklyTournament(id);
 		if (!result.ok) {
 			if (!(await cardRoom().getWeeklyTournament(id))) error(404, result.error);
-			return fail(400, { deleteError: result.error });
+			return fail(400, { restoreError: result.error });
 		}
 		redirect(303, '/admin/weekly');
 	}

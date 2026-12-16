@@ -112,7 +112,7 @@ describe('editing a Tournament', () => {
 			rebuyPeriod: 'Rebuys through level 6',
 			addOnPriceCents: null,
 			addOnChips: null,
-			dealerAppreciationCents: 2500,
+			dealerAppreciationPriceCents: 2500,
 			dealerAppreciationChips: 7500,
 			dealerAppreciationWithRebuys: true,
 			startingChips: 30000,

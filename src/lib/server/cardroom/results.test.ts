@@ -454,7 +454,7 @@ describe('totals and the Prize Pool', () => {
 			rebuysCents: 12000,
 			buyInsCents: 30000,
 			addOnsCents: 4000,
-			dealerAppreciationCents: 0,
+			dealerAppreciationsCents: 0,
 			prizePoolCents: 45050
 		});
 	});
@@ -506,7 +506,7 @@ describe('totals and the Prize Pool', () => {
 			rebuysCents: 0,
 			buyInsCents: 2500,
 			addOnsCents: 0,
-			dealerAppreciationCents: 0,
+			dealerAppreciationsCents: 0,
 			prizePoolCents: 0
 		});
 	});
@@ -546,7 +546,7 @@ describe('totals and the Prize Pool', () => {
 			rebuysCents: 16000,
 			buyInsCents: 34000,
 			addOnsCents: 0,
-			dealerAppreciationCents: 10000,
+			dealerAppreciationsCents: 10000,
 			prizePoolCents: 30000
 		});
 	});

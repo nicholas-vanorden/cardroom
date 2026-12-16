@@ -158,7 +158,7 @@ describe('public Tournament page', () => {
 			rebuyPeriod: 'Rebuys through level 6',
 			addOnPriceCents: 2000,
 			addOnChips: 10000,
-			dealerAppreciationCents: 2000,
+			dealerAppreciationPriceCents: 2000,
 			dealerAppreciationChips: 5000,
 			dealerAppreciationWithRebuys: true,
 			startingChips: 25000,
@@ -298,12 +298,12 @@ describe('creating a Tournament', () => {
 		});
 
 		expect(buyInOnly).toMatchObject({
-			dealerAppreciationCents: 2000,
+			dealerAppreciationPriceCents: 2000,
 			dealerAppreciationChips: 5000,
 			dealerAppreciationWithRebuys: false
 		});
 		expect(withRebuys).toMatchObject({
-			dealerAppreciationCents: 2000,
+			dealerAppreciationPriceCents: 2000,
 			dealerAppreciationChips: 5000,
 			dealerAppreciationWithRebuys: true
 		});
@@ -313,7 +313,7 @@ describe('creating a Tournament', () => {
 		const tournament = await createDraft({ dealerAppreciationPrice: '', dealerAppreciationChips: '' });
 
 		expect(tournament).toMatchObject({
-			dealerAppreciationCents: null,
+			dealerAppreciationPriceCents: null,
 			dealerAppreciationChips: null,
 			dealerAppreciationWithRebuys: false
 		});

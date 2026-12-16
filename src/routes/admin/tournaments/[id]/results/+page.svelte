@@ -43,7 +43,7 @@
 	let showRebuys = $derived(tournament.rebuyPriceCents !== null || data.sheet.some((r) => r.entry?.rebuys));
 	let showAddOn = $derived(tournament.addOnPriceCents !== null || data.sheet.some((r) => r.entry?.tookAddOn));
 	let showDealerAppreciation = $derived(
-		tournament.dealerAppreciationCents !== null || data.sheet.some((r) => r.entry?.paidDealerAppreciation)
+		tournament.dealerAppreciationPriceCents !== null || data.sheet.some((r) => r.entry?.paidDealerAppreciation)
 	);
 	let showDealerAppreciationRebuys = $derived(
 		tournament.dealerAppreciationWithRebuys || data.sheet.some((r) => r.entry?.dealerAppreciationRebuys)
@@ -231,7 +231,7 @@
 					<tr class="dealers">
 						<th scope="row">Dealer Appreciation (to the dealers)</th>
 						<td>{t.dealerAppreciations}</td>
-						<td>{formatDollars(t.dealerAppreciationCents)}</td>
+						<td>{formatDollars(t.dealerAppreciationsCents)}</td>
 					</tr>
 				{/if}
 			</tbody>

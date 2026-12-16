@@ -113,7 +113,7 @@ export interface PublicTournament {
 	addOnPriceCents: number | null;
 	addOnChips: number | null;
 	/** Null when Dealer Appreciation isn't offered. It goes to the dealers, not the Prize Pool. */
-	dealerAppreciationCents: number | null;
+	dealerAppreciationPriceCents: number | null;
 	/** The chips Dealer Appreciation buys. Null when it isn't offered. */
 	dealerAppreciationChips: number | null;
 	/** Whether Dealer Appreciation is also offered with each Rebuy. Always false when it isn't offered. */
@@ -147,7 +147,7 @@ interface TournamentRow {
 	rebuy_period: string | null;
 	add_on_price_cents: number | null;
 	add_on_chips: number | null;
-	dealer_appreciation_cents: number | null;
+	dealer_appreciation_price_cents: number | null;
 	dealer_appreciation_chips: number | null;
 	dealer_appreciation_with_rebuys: number;
 	starting_chips: number;
@@ -159,7 +159,7 @@ interface TournamentRow {
 
 const TOURNAMENT_COLUMNS = `id, name, status, starts_at, registration_deadline, buy_in_cents,
 	rebuy_price_cents, rebuy_chips, rebuy_period, add_on_price_cents, add_on_chips,
-	dealer_appreciation_cents, dealer_appreciation_chips, dealer_appreciation_with_rebuys, starting_chips,
+	dealer_appreciation_price_cents, dealer_appreciation_chips, dealer_appreciation_with_rebuys, starting_chips,
 	notes, seat_limit, show_registrant_names, counts_toward_leaderboard`;
 
 function toPublicTournament(row: TournamentRow): PublicTournament {
@@ -175,7 +175,7 @@ function toPublicTournament(row: TournamentRow): PublicTournament {
 		rebuyPeriod: row.rebuy_period,
 		addOnPriceCents: row.add_on_price_cents,
 		addOnChips: row.add_on_chips,
-		dealerAppreciationCents: row.dealer_appreciation_cents,
+		dealerAppreciationPriceCents: row.dealer_appreciation_price_cents,
 		dealerAppreciationChips: row.dealer_appreciation_chips,
 		dealerAppreciationWithRebuys: row.dealer_appreciation_with_rebuys === 1,
 		startingChips: row.starting_chips,

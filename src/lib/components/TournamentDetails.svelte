@@ -40,10 +40,10 @@
 		{/if}
 	</dd>
 
-	{#if tournament.dealerAppreciationCents !== null && tournament.dealerAppreciationChips !== null}
+	{#if tournament.dealerAppreciationPriceCents !== null && tournament.dealerAppreciationChips !== null}
 		<dt>Dealer Appreciation</dt>
 		<dd>
-			{formatDollars(tournament.dealerAppreciationCents)} for {formatChips(tournament.dealerAppreciationChips)} chips,
+			{formatDollars(tournament.dealerAppreciationPriceCents)} for {formatChips(tournament.dealerAppreciationChips)} chips,
 			with the Buy-in{#if tournament.dealerAppreciationWithRebuys}
 				and with each Rebuy{/if}. Optional; it goes to the dealers.
 		</dd>

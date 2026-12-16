@@ -14,7 +14,7 @@ export interface TournamentSettings {
 	rebuyPeriod: string | null;
 	addOnPriceCents: number | null;
 	addOnChips: number | null;
-	dealerAppreciationCents: number | null;
+	dealerAppreciationPriceCents: number | null;
 	dealerAppreciationChips: number | null;
 	dealerAppreciationWithRebuys: boolean;
 	startingChips: number;
@@ -31,7 +31,7 @@ const WHOLE_NUMBER = /^\d+$/;
 const MONEY_ERROR = 'Enter a dollar amount, like 60 or 60.50.';
 const COUNT_ERROR = 'Enter a whole number greater than zero.';
 
-type Parsed<T> = { value: T | null; error?: string };
+export type Parsed<T> = { value: T | null; error?: string };
 
 /** Dollars ("60", "$60.50", "1,000") to cents. Blank is null. */
 export function parseDollars(text: string): Parsed<number> {
@@ -72,7 +72,7 @@ export function parseTournamentFields(
 	const rebuyChips = check('rebuyChips', parseCount(fields.rebuyChips));
 	const addOnPriceCents = check('addOnPrice', parseDollars(fields.addOnPrice));
 	const addOnChips = check('addOnChips', parseCount(fields.addOnChips));
-	const dealerAppreciationCents = check('dealerAppreciationPrice', parseDollars(fields.dealerAppreciationPrice));
+	const dealerAppreciationPriceCents = check('dealerAppreciationPrice', parseDollars(fields.dealerAppreciationPrice));
 	const dealerAppreciationChips = check('dealerAppreciationChips', parseCount(fields.dealerAppreciationChips));
 	const startingChips = check('startingChips', parseCount(fields.startingChips), 'Enter the starting chips.');
 	const seatLimit = check('seatLimit', parseCount(fields.seatLimit), 'Enter the Seat Limit.');
@@ -86,20 +86,25 @@ export function parseTournamentFields(
 		if (addOnPriceCents === null && addOnChips !== null) errors.addOnPrice = 'Enter the Add-on price too.';
 	}
 	if (!errors.dealerAppreciationPrice && !errors.dealerAppreciationChips) {
-		if (dealerAppreciationCents !== null && dealerAppreciationChips === null) {
+		if (dealerAppreciationPriceCents !== null && dealerAppreciationChips === null) {
 			errors.dealerAppreciationChips = 'Enter the Dealer Appreciation chips too.';
 		}
-		if (dealerAppreciationCents === null && dealerAppreciationChips !== null) {
+		if (dealerAppreciationPriceCents === null && dealerAppreciationChips !== null) {
 			errors.dealerAppreciationPrice = 'Enter the Dealer Appreciation price too.';
 		}
 	}
 	// Offered with Rebuys only on top of the Buy-in offer, and only when there are Rebuys.
+	// A field with an error of its own isn't blank, so it doesn't count as not offered here.
+	const blank = (...offer: Array<[keyof TournamentFields, unknown]>) =>
+		offer.every(([field, value]) => value === null && !errors[field]);
 	if (fields.dealerAppreciationWithRebuys) {
-		const dealerAppreciationBlank =
-			fields.dealerAppreciationPrice.trim() === '' && fields.dealerAppreciationChips.trim() === '';
+		const dealerAppreciationBlank = blank(
+			['dealerAppreciationPrice', dealerAppreciationPriceCents],
+			['dealerAppreciationChips', dealerAppreciationChips]
+		);
 		if (dealerAppreciationBlank) {
 			errors.dealerAppreciationWithRebuys = 'Enter the Dealer Appreciation price and chips to offer it with Rebuys.';
-		} else if (fields.rebuyPrice.trim() === '' && fields.rebuyChips.trim() === '') {
+		} else if (blank(['rebuyPrice', rebuyPriceCents], ['rebuyChips', rebuyChips])) {
 			errors.dealerAppreciationWithRebuys =
 				"Rebuys aren't offered, so Dealer Appreciation can't be offered with them.";
 		}
@@ -134,7 +139,7 @@ export function parseTournamentFields(
 			rebuyPeriod: fields.rebuyPeriod.trim() || null,
 			addOnPriceCents,
 			addOnChips,
-			dealerAppreciationCents,
+			dealerAppreciationPriceCents,
 			dealerAppreciationChips,
 			dealerAppreciationWithRebuys: fields.dealerAppreciationWithRebuys,
 			startingChips: startingChips!,
@@ -161,7 +166,7 @@ export const TOURNAMENT_SETTING_COLUMNS = [
 	'rebuy_period',
 	'add_on_price_cents',
 	'add_on_chips',
-	'dealer_appreciation_cents',
+	'dealer_appreciation_price_cents',
 	'dealer_appreciation_chips',
 	'dealer_appreciation_with_rebuys',
 	'starting_chips',
@@ -185,7 +190,7 @@ export function tournamentColumnValues(
 		rebuy_period: settings.rebuyPeriod,
 		add_on_price_cents: settings.addOnPriceCents,
 		add_on_chips: settings.addOnChips,
-		dealer_appreciation_cents: settings.dealerAppreciationCents,
+		dealer_appreciation_price_cents: settings.dealerAppreciationPriceCents,
 		dealer_appreciation_chips: settings.dealerAppreciationChips,
 		dealer_appreciation_with_rebuys: settings.dealerAppreciationWithRebuys ? 1 : 0,
 		starting_chips: settings.startingChips,

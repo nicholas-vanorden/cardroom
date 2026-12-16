@@ -73,7 +73,7 @@ export function tournamentFormValues(tournament: Tournament): TournamentFields {
 		rebuyPeriod: tournament.rebuyPeriod ?? '',
 		addOnPrice: dollarsInput(tournament.addOnPriceCents),
 		addOnChips: countInput(tournament.addOnChips),
-		dealerAppreciationPrice: dollarsInput(tournament.dealerAppreciationCents),
+		dealerAppreciationPrice: dollarsInput(tournament.dealerAppreciationPriceCents),
 		dealerAppreciationChips: countInput(tournament.dealerAppreciationChips),
 		dealerAppreciationWithRebuys: tournament.dealerAppreciationWithRebuys,
 		startingChips: countInput(tournament.startingChips),

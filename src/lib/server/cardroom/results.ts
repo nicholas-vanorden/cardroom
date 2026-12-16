@@ -1,5 +1,5 @@
 import { toPlayer, type Player, type PlayerRow } from './players.ts';
-import { parseCount, parseDollars } from './tournament-fields.ts';
+import { parseCount, parseDollars, type Parsed } from './tournament-fields.ts';
 
 /** What an Admin enters for one Entry on the results screen, as the form submits it. */
 export interface EntryFields {
@@ -62,7 +62,7 @@ export interface ResultTotals {
 	/** Add-ons at the Add-on price. */
 	addOnsCents: number;
 	/** Dealer Appreciation payments at its price. They go to the dealers, not the Prize Pool. */
-	dealerAppreciationCents: number;
+	dealerAppreciationsCents: number;
 	/** The sum of the Payouts. */
 	prizePoolCents: number;
 }
@@ -99,23 +99,26 @@ interface EntrySettings {
 const FIX_ENTRIES = 'Please fix the highlighted Entries.';
 
 const WHOLE_NUMBER = /^\d+$/;
-const ZERO_OR_MORE = 'Enter a whole number, 0 or more.';
 
-/** A count that may be zero ("0", "3"). Blank is 0; anything else that isn't one is null. */
-function parseZeroOrMore(text: string): number | null {
+/** A count that may be zero ("0", "3"). Blank is 0. */
+function parseZeroOrMore(text: string): Parsed<number> {
 	const trimmed = text.trim();
-	return trimmed === '' ? 0 : WHOLE_NUMBER.test(trimmed) ? Number(trimmed) : null;
+	if (trimmed === '') return { value: 0 };
+	if (!WHOLE_NUMBER.test(trimmed)) return { value: null, error: 'Enter a whole number, 0 or more.' };
+	return { value: Number(trimmed) };
 }
 
 /** Validates one Entry as the Admin entered it. */
 function parseEntry(fields: EntryFields): { ok: true; entry: EntrySettings } | { ok: false; errors: EntryErrors } {
 	const errors: EntryErrors = {};
 
-	const rebuys = parseZeroOrMore(fields.rebuys);
-	if (rebuys === null) errors.rebuys = ZERO_OR_MORE;
-	const dealerAppreciationRebuys = parseZeroOrMore(fields.dealerAppreciationRebuys);
-	if (dealerAppreciationRebuys === null) errors.dealerAppreciationRebuys = ZERO_OR_MORE;
-	else if (rebuys !== null && dealerAppreciationRebuys > rebuys) {
+	const { value: rebuys, error: rebuysError } = parseZeroOrMore(fields.rebuys);
+	if (rebuysError) errors.rebuys = rebuysError;
+	const { value: dealerAppreciationRebuys, error: dealerAppreciationRebuysError } = parseZeroOrMore(
+		fields.dealerAppreciationRebuys
+	);
+	if (dealerAppreciationRebuysError) errors.dealerAppreciationRebuys = dealerAppreciationRebuysError;
+	else if (rebuys !== null && dealerAppreciationRebuys! > rebuys) {
 		errors.dealerAppreciationRebuys = 'Enter no more than the Rebuy count.';
 	}
 
@@ -310,7 +313,7 @@ export function resultOperations(db: D1Database) {
 			const tournament = await db
 				.prepare(
 					`SELECT results_posted_at, buy_in_cents, rebuy_price_cents, add_on_price_cents,
-						dealer_appreciation_cents
+						dealer_appreciation_price_cents
 					FROM tournaments WHERE id = ?`
 				)
 				.bind(tournamentId)
@@ -319,7 +322,7 @@ export function resultOperations(db: D1Database) {
 					buy_in_cents: number;
 					rebuy_price_cents: number | null;
 					add_on_price_cents: number | null;
-					dealer_appreciation_cents: number | null;
+					dealer_appreciation_price_cents: number | null;
 				}>();
 			if (!tournament?.results_posted_at) return null;
 
@@ -347,7 +350,7 @@ export function resultOperations(db: D1Database) {
 					buyInsCents: entriesCents + rebuysCents,
 					addOnsCents: addOns * (tournament.add_on_price_cents ?? 0),
 					// Paid to the dealers, so it's kept out of the Buy-ins and the Prize Pool.
-					dealerAppreciationCents: dealerAppreciations * (tournament.dealer_appreciation_cents ?? 0),
+					dealerAppreciationsCents: dealerAppreciations * (tournament.dealer_appreciation_price_cents ?? 0),
 					prizePoolCents: entries.reduce((sum, e) => sum + (e.payoutCents ?? 0), 0)
 				}
 			};

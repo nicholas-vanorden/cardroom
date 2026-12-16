@@ -154,7 +154,7 @@ describe('copying a Tournament', () => {
 			rebuyPeriod: 'Rebuys through the first 2 hours',
 			addOnPriceCents: 2000,
 			addOnChips: 10000,
-			dealerAppreciationCents: 2000,
+			dealerAppreciationPriceCents: 2000,
 			dealerAppreciationChips: 5000,
 			dealerAppreciationWithRebuys: true,
 			startingChips: 20000,

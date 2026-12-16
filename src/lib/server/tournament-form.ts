@@ -56,20 +56,20 @@ export function blankTournamentFields(): TournamentFields {
 
 /** The admin form filled in with a Tournament's current fields, for editing it. */
 export function tournamentFormValues(tournament: Tournament): TournamentFields {
-	const count = (n: number | null) => (n === null ? '' : String(n));
+	const countInput = (n: number | null) => (n === null ? '' : String(n));
 	return {
 		name: tournament.name,
 		startsAt: cardRoomDateTime(tournament.startsAt),
 		registrationDeadline: cardRoomDateTime(tournament.registrationDeadline),
 		buyIn: dollarsInput(tournament.buyInCents),
 		rebuyPrice: dollarsInput(tournament.rebuyPriceCents),
-		rebuyChips: count(tournament.rebuyChips),
+		rebuyChips: countInput(tournament.rebuyChips),
 		rebuyPeriod: tournament.rebuyPeriod ?? '',
 		addOnPrice: dollarsInput(tournament.addOnPriceCents),
-		addOnChips: count(tournament.addOnChips),
-		startingChips: count(tournament.startingChips),
+		addOnChips: countInput(tournament.addOnChips),
+		startingChips: countInput(tournament.startingChips),
 		notes: tournament.notes,
-		seatLimit: count(tournament.seatLimit),
+		seatLimit: countInput(tournament.seatLimit),
 		showRegistrantNames: tournament.showRegistrantNames,
 		countsTowardLeaderboard: tournament.countsTowardLeaderboard
 	};

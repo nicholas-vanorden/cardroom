@@ -120,11 +120,31 @@ export function parseTournamentFields(
 }
 
 /**
- * The `tournaments` columns an Admin sets, with their values from `settings`, as creating and
- * editing a Tournament both write them. A new Tournament field an Admin sets belongs here (and in
- * `COPIED_COLUMNS` in tournament-lifecycle.ts).
+ * The `tournaments` columns an Admin sets. Creating and editing a Tournament write them all, and
+ * copying one takes all but the start time and Registration Deadline. A new Tournament field an
+ * Admin sets needs its column here and its value in `tournamentColumnValues`.
  */
-export function tournamentColumnValues(settings: TournamentSettings): Record<string, string | number | null> {
+export const TOURNAMENT_SETTING_COLUMNS = [
+	'name',
+	'starts_at',
+	'registration_deadline',
+	'buy_in_cents',
+	'rebuy_price_cents',
+	'rebuy_chips',
+	'rebuy_period',
+	'add_on_price_cents',
+	'add_on_chips',
+	'starting_chips',
+	'notes',
+	'seat_limit',
+	'show_registrant_names',
+	'counts_toward_leaderboard'
+] as const;
+
+/** The value of each column an Admin sets, from `settings`, as creating and editing write them. */
+export function tournamentColumnValues(
+	settings: TournamentSettings
+): Record<(typeof TOURNAMENT_SETTING_COLUMNS)[number], string | number | null> {
 	return {
 		name: settings.name,
 		starts_at: settings.startsAt.toISOString(),

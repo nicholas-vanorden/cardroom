@@ -2,7 +2,7 @@ import { promotionStatements } from './cancellations.ts';
 import type { TournamentFields, TournamentStatus } from './index.ts';
 import { parseTournamentFields, tournamentColumnValues, type FieldErrors } from './tournament-fields.ts';
 
-const CANCELLED = "A Cancelled Tournament can't be edited.";
+const CANCELLED_ERROR = "A Cancelled Tournament can't be edited.";
 
 export type UpdateTournamentResult =
 	| { ok: true }
@@ -29,7 +29,7 @@ export function tournamentEditOperations(db: D1Database) {
 				.bind(id)
 				.first<{ status: TournamentStatus; seat_limit: number }>();
 			if (!current) return { ok: false, error: 'Tournament not found.' };
-			if (current.status === 'cancelled') return { ok: false, error: CANCELLED };
+			if (current.status === 'cancelled') return { ok: false, error: CANCELLED_ERROR };
 
 			const parsed = parseTournamentFields(fields);
 			if (!parsed.ok) return parsed;
@@ -75,7 +75,7 @@ export function tournamentEditOperations(db: D1Database) {
 			]);
 			if (updated.meta.changes === 1) return { ok: true };
 			// Cancelled between the read above and the write.
-			return { ok: false, error: CANCELLED };
+			return { ok: false, error: CANCELLED_ERROR };
 		}
 	};
 }

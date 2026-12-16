@@ -141,6 +141,20 @@ describe('editing a Tournament', () => {
 		expect((await room.getTournament(tournament.id))?.name).toBe("Thursday Night Hold'em");
 	});
 
+	it('refuses a Rebuy price without its chips, as when creating', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+
+		const result = await room.updateTournament(
+			tournament.id,
+			tournamentFields({ rebuyPrice: '50', rebuyChips: '' }),
+			beforeDeadline
+		);
+
+		expect(result).toEqual({ ok: false, errors: { rebuyChips: 'Enter the Rebuy chips too.' } });
+		expect(await room.getTournament(tournament.id)).toMatchObject({ rebuyPriceCents: 4000, rebuyChips: 15000 });
+	});
+
 	it('refuses to edit a Cancelled Tournament', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();

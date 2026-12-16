@@ -17,6 +17,9 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 		rebuyPeriod: 'First 4 levels',
 		addOnPrice: '20',
 		addOnChips: '10000',
+		dealerAppreciationPrice: '',
+		dealerAppreciationChips: '',
+		dealerAppreciationWithRebuys: false,
 		startingChips: '20000',
 		notes: '',
 		seatLimit: '40',
@@ -41,9 +44,18 @@ async function addPlayer(firstName: string, lastName: string, email = '') {
 	return added.player.id;
 }
 
-/** An Entry that didn't cash, with no Rebuys or Add-on unless overridden. */
+/** An Entry that didn't cash, with no Rebuys, Add-on or Dealer Appreciation unless overridden. */
 function entry(playerId: number, overrides: Partial<EntryFields> = {}): EntryFields {
-	return { playerId, rebuys: '0', tookAddOn: false, place: '', payout: '', ...overrides };
+	return {
+		playerId,
+		rebuys: '0',
+		tookAddOn: false,
+		paidDealerAppreciation: false,
+		dealerAppreciationRebuys: '0',
+		place: '',
+		payout: '',
+		...overrides
+	};
 }
 
 /** A Published Tournament with Results posted: one walk-in who cashed 1st for $100. */
@@ -134,14 +146,28 @@ describe('a public Result', () => {
 		expect(result?.prizePoolCents).toBe(90000);
 	});
 
-	it('leaves out the admin totals, per-Player Rebuys and Add-ons, and Player contact details', async () => {
+	it('leaves out the admin totals, per-Player Rebuys, Add-ons and Dealer Appreciation, and Player contact details', async () => {
 		const room = createCardRoom(env.DB);
-		const tournament = await createPublished();
+		const tournament = await createPublished({
+			dealerAppreciationPrice: '20',
+			dealerAppreciationChips: '5000',
+			dealerAppreciationWithRebuys: true
+		});
 		const ada = await addPlayer('Ada', 'Lovelace', 'ada@example.com');
 		const alan = await addPlayer('Alan', 'Turing', 'alan@example.com');
 		await room.saveResults(
 			tournament.id,
-			[entry(ada, { rebuys: '3', tookAddOn: true, place: '1', payout: '400' }), entry(alan, { rebuys: '2', tookAddOn: true })],
+			[
+				entry(ada, {
+					rebuys: '3',
+					tookAddOn: true,
+					paidDealerAppreciation: true,
+					dealerAppreciationRebuys: '3',
+					place: '1',
+					payout: '400'
+				}),
+				entry(alan, { rebuys: '2', tookAddOn: true, paidDealerAppreciation: true })
+			],
 			afterPlay
 		);
 

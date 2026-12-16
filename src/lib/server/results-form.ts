@@ -17,6 +17,8 @@ export function readResultsForm(form: FormData): EntryFields[] {
 			playerId,
 			rebuys: text(`rebuys.${playerId}`),
 			tookAddOn: form.has(`addOn.${playerId}`),
+			paidDealerAppreciation: form.has(`dealerAppreciation.${playerId}`),
+			dealerAppreciationRebuys: text(`dealerAppreciationRebuys.${playerId}`),
 			place: text(`place.${playerId}`),
 			payout: text(`payout.${playerId}`)
 		}));

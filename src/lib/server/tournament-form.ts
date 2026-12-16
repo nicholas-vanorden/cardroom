@@ -12,6 +12,8 @@ const TEXT_FIELDS = [
 	'rebuyPeriod',
 	'addOnPrice',
 	'addOnChips',
+	'dealerAppreciationPrice',
+	'dealerAppreciationChips',
 	'startingChips',
 	'notes',
 	'seatLimit'
@@ -29,6 +31,7 @@ export function readTournamentForm(form: FormData): TournamentFields {
 	>;
 	return {
 		...fields,
+		dealerAppreciationWithRebuys: form.has('dealerAppreciationWithRebuys'),
 		showRegistrantNames: form.has('showRegistrantNames'),
 		countsTowardLeaderboard: form.has('countsTowardLeaderboard')
 	};
@@ -46,6 +49,9 @@ export function blankTournamentFields(): TournamentFields {
 		rebuyPeriod: '',
 		addOnPrice: '',
 		addOnChips: '',
+		dealerAppreciationPrice: '',
+		dealerAppreciationChips: '',
+		dealerAppreciationWithRebuys: false,
 		startingChips: '',
 		notes: '',
 		seatLimit: '',
@@ -67,6 +73,9 @@ export function tournamentFormValues(tournament: Tournament): TournamentFields {
 		rebuyPeriod: tournament.rebuyPeriod ?? '',
 		addOnPrice: dollarsInput(tournament.addOnPriceCents),
 		addOnChips: countInput(tournament.addOnChips),
+		dealerAppreciationPrice: dollarsInput(tournament.dealerAppreciationPriceCents),
+		dealerAppreciationChips: countInput(tournament.dealerAppreciationChips),
+		dealerAppreciationWithRebuys: tournament.dealerAppreciationWithRebuys,
 		startingChips: countInput(tournament.startingChips),
 		notes: tournament.notes,
 		seatLimit: countInput(tournament.seatLimit),

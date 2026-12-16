@@ -14,6 +14,8 @@
 		played = $state(false);
 		rebuys = $state('0');
 		tookAddOn = $state(false);
+		paidDealerAppreciation = $state(false);
+		dealerAppreciationRebuys = $state('0');
 		place = $state('');
 		payout = $state('');
 
@@ -27,6 +29,8 @@
 			this.played = true;
 			this.rebuys = String(entry.rebuys);
 			this.tookAddOn = entry.tookAddOn;
+			this.paidDealerAppreciation = entry.paidDealerAppreciation;
+			this.dealerAppreciationRebuys = String(entry.dealerAppreciationRebuys);
 			this.place = entry.place === null ? '' : String(entry.place);
 			this.payout = dollarsInput(entry.payoutCents);
 		}
@@ -38,6 +42,15 @@
 	// Columns for what the Tournament offered, or for what saved Entries already recorded.
 	let showRebuys = $derived(tournament.rebuyPriceCents !== null || data.sheet.some((r) => r.entry?.rebuys));
 	let showAddOn = $derived(tournament.addOnPriceCents !== null || data.sheet.some((r) => r.entry?.tookAddOn));
+	let showDealerAppreciation = $derived(
+		tournament.dealerAppreciationPriceCents !== null || data.sheet.some((r) => r.entry?.paidDealerAppreciation)
+	);
+	let showDealerAppreciationRebuys = $derived(
+		tournament.dealerAppreciationWithRebuys || data.sheet.some((r) => r.entry?.dealerAppreciationRebuys)
+	);
+	let columnCount = $derived(
+		4 + [showRebuys, showAddOn, showDealerAppreciation, showDealerAppreciationRebuys].filter(Boolean).length
+	);
 
 	function addWalkIn(player: Player) {
 		const row = new Row(player, false, null);
@@ -86,6 +99,8 @@
 					<th scope="col">Player</th>
 					{#if showRebuys}<th scope="col">Rebuys</th>{/if}
 					{#if showAddOn}<th scope="col">Add-on</th>{/if}
+					{#if showDealerAppreciation}<th scope="col">Dealer Appreciation</th>{/if}
+					{#if showDealerAppreciationRebuys}<th scope="col">Rebuys with Dealer Appreciation</th>{/if}
 					<th scope="col">Place</th>
 					<th scope="col">Payout ($)</th>
 				</tr>
@@ -128,6 +143,33 @@
 								{#if entryError(id, 'tookAddOn')}<span class="error">{entryError(id, 'tookAddOn')}</span>{/if}
 							</td>
 						{/if}
+						{#if showDealerAppreciation}
+							<td>
+								<input
+									type="checkbox"
+									name="dealerAppreciation.{id}"
+									bind:checked={row.paidDealerAppreciation}
+									disabled={!row.played}
+									aria-label="{name} paid Dealer Appreciation with the Buy-in"
+								/>
+							</td>
+						{/if}
+						{#if showDealerAppreciationRebuys}
+							<td>
+								<input
+									name="dealerAppreciationRebuys.{id}"
+									inputmode="numeric"
+									size="3"
+									bind:value={row.dealerAppreciationRebuys}
+									disabled={!row.played}
+									aria-label="{name} Rebuys with Dealer Appreciation"
+									aria-invalid={!!entryError(id, 'dealerAppreciationRebuys')}
+								/>
+								{#if entryError(id, 'dealerAppreciationRebuys')}<span class="error"
+										>{entryError(id, 'dealerAppreciationRebuys')}</span
+									>{/if}
+							</td>
+						{/if}
 						<td>
 							<input
 								name="place.{id}"
@@ -154,7 +196,7 @@
 						</td>
 					</tr>
 				{:else}
-					<tr><td colspan="6">No confirmed Registrations. Add the Players who played below.</td></tr>
+					<tr><td colspan={columnCount}>No confirmed Registrations. Add the Players who played below.</td></tr>
 				{/each}
 			</tbody>
 		</table>
@@ -185,6 +227,13 @@
 					<tr><th scope="row">Add-ons</th><td>{t.addOns}</td><td>{formatDollars(t.addOnsCents)}</td></tr>
 				{/if}
 				<tr><th scope="row">Prize Pool</th><td></td><td>{formatDollars(t.prizePoolCents)}</td></tr>
+				{#if showDealerAppreciation}
+					<tr class="dealers">
+						<th scope="row">Dealer Appreciation (to the dealers)</th>
+						<td>{t.dealerAppreciations}</td>
+						<td>{formatDollars(t.dealerAppreciationsCents)}</td>
+					</tr>
+				{/if}
 			</tbody>
 		</table>
 	</section>
@@ -275,6 +324,9 @@
 	}
 	.totals td {
 		text-align: right;
+	}
+	.totals tr.dealers > * {
+		border-top: 1px solid #d4d4d8;
 	}
 	.cashed {
 		list-style: none;

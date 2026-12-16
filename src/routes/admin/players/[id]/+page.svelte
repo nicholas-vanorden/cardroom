@@ -13,7 +13,7 @@
 		return (event: SubmitEvent) => {
 			const message =
 				`Merge ${fullName(data.player)} into ${fullName(survivor)}? ` +
-				`All of ${fullName(data.player)}'s Registrations and Entries move to ${fullName(survivor)}, ` +
+				`All of ${fullName(data.player)}'s Registrations, Entries and places on Weekly Results move to ${fullName(survivor)}, ` +
 				`and ${fullName(data.player)} is deleted. ${fullName(survivor)} keeps their own name, email and phone. ` +
 				`This can't be undone.`;
 			if (!confirm(message)) event.preventDefault();
@@ -63,8 +63,8 @@
 <section class="merge">
 	<h2>Merge into another Player</h2>
 	<p>
-		If {fullName(data.player)} is a duplicate, find the Player to keep. This Player's Registrations and
-		Entries move to them, and this Player is deleted. The Player you keep keeps their own name,
+		If {fullName(data.player)} is a duplicate, find the Player to keep. This Player's Registrations, Entries and
+		places on Weekly Results move to them, and this Player is deleted. The Player you keep keeps their own name,
 		email and phone, taking this Player's email or phone only if they have none.
 	</p>
 	{#if form?.mergeError}

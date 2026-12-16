@@ -85,6 +85,30 @@ async function entrants(tournamentId: number) {
 	return result?.entries.map((e) => e.player.id);
 }
 
+/** Adds a Weekly Tournament and returns its ID. */
+async function addWeeklyTournament(name: string) {
+	const added = await createCardRoom(env.DB).addWeeklyTournament({ name, dayOfWeek: '0', startTime: '12:00', note: '' });
+	if (!added.ok) throw new Error(`expected a Weekly Tournament, got ${JSON.stringify(added)}`);
+	return added.weeklyTournament.id;
+}
+
+/** Posts a Weekly Result on that date, with each Player's place (blank for one who didn't cash). */
+async function postWeeklyResult(weeklyTournamentId: number, date: string, players: [number, string][]) {
+	const posted = await createCardRoom(env.DB).saveWeeklyResult(
+		null,
+		{ weeklyTournamentId: String(weeklyTournamentId), date, players: players.map(([playerId, place]) => ({ playerId, place })) },
+		later
+	);
+	if (!posted.ok) throw new Error(`expected a Weekly Result, got ${JSON.stringify(posted)}`);
+	return posted.id;
+}
+
+/** Who is on a Weekly Result, as [Player ID, place]. */
+async function weeklyPlayers(weeklyResultId: number) {
+	const result = await createCardRoom(env.DB).getWeeklyResult(weeklyResultId);
+	return result?.players.map((p) => [p.player.id, p.place]);
+}
+
 describe('merging a duplicate Player into a surviving Player', () => {
 	it("moves the duplicate's Registrations and Entries to the survivor, then deletes the duplicate", async () => {
 		const room = createCardRoom(env.DB);
@@ -122,6 +146,22 @@ describe('merging a duplicate Player into a surviving Player', () => {
 
 		expect(result).toEqual({ ok: true });
 		expect(await lineup(upcoming)).toEqual([[survivor, 'confirmed']]);
+	});
+	it("moves the duplicate's places on Weekly Results to the survivor, keeping each place", async () => {
+		const room = createCardRoom(env.DB);
+		const survivor = await addPlayer('Ada', 'Lovelace');
+		const duplicate = await addPlayer('Ada', 'King');
+		const alan = await addPlayer('Alan', 'Turing');
+		const sunday = await addWeeklyTournament('Sunday Noon');
+		const first = await postWeeklyResult(sunday, '2026-12-06', [[duplicate, '1'], [alan, '']]);
+		const second = await postWeeklyResult(sunday, '2026-12-13', [[alan, '1'], [duplicate, '']]);
+
+		const result = await room.mergePlayers(duplicate, survivor);
+
+		expect(result).toEqual({ ok: true });
+		expect(await weeklyPlayers(first)).toEqual([[survivor, 1], [alan, null]]);
+		expect(await weeklyPlayers(second)).toEqual([[alan, 1], [survivor, null]]);
+		expect(await room.getPlayer(duplicate)).toBeNull();
 	});
 });
 
@@ -185,26 +225,24 @@ describe('refusing a merge', () => {
 		]);
 	});
 
-	it('refuses, for now, when the duplicate is on a Weekly Result, so no Points are lost', async () => {
+	it('refuses when both Players are on the same Weekly Result, and changes nothing', async () => {
 		const room = createCardRoom(env.DB);
 		const survivor = await addPlayer('Ada', 'Lovelace');
 		const duplicate = await addPlayer('Ada', 'King');
-		const sunday = await room.addWeeklyTournament({ name: 'Sunday Noon', dayOfWeek: '0', startTime: '12:00', note: '' });
-		if (!sunday.ok) throw new Error('expected a Weekly Tournament');
-		const posted = await room.saveWeeklyResult(
-			null,
-			{ weeklyTournamentId: String(sunday.weeklyTournament.id), date: '2026-12-13', players: [{ playerId: duplicate, place: '1' }] },
-			later
-		);
-		if (!posted.ok) throw new Error(`expected a Weekly Result, got ${JSON.stringify(posted)}`);
+		const sunday = await addWeeklyTournament('Sunday Noon');
+		const elsewhere = await postWeeklyResult(sunday, '2026-12-06', [[duplicate, '2']]);
+		const shared = await postWeeklyResult(sunday, '2026-12-13', [[survivor, '1'], [duplicate, '']]);
 
 		const result = await room.mergePlayers(duplicate, survivor);
 
 		expect(result).toEqual({
 			ok: false,
-			error: 'Ada King is on a Weekly Result, and Players on Weekly Results cannot be merged yet.'
+			error:
+				'Ada King and Ada Lovelace are both on the Sunday Noon Weekly Result for Sun, Dec 13, 2026. Fix that Weekly Result first, so only one of them is on it.'
 		});
-		expect((await room.getWeeklyResult(posted.id))?.players.map((p) => p.player.id)).toEqual([duplicate]);
+		expect(await weeklyPlayers(shared)).toEqual([[survivor, 1], [duplicate, null]]);
+		expect(await weeklyPlayers(elsewhere)).toEqual([[duplicate, 2]]);
+		expect(await room.getPlayer(duplicate)).not.toBeNull();
 	});
 
 	it('refuses to merge a Player into themselves', async () => {
@@ -251,6 +289,30 @@ describe('after a merge', () => {
 		expect(await rows()).toEqual([
 			[1, 'Ada Lovelace', 75000, 2, '1st'],
 			[1, 'Alan Turing', 75000, 2, '1st']
+		]);
+	});
+
+	it("adds the duplicate's Points into the survivor's Series Leaderboard totals", async () => {
+		const room = createCardRoom(env.DB);
+		const survivor = await addPlayer('Ada', 'Lovelace');
+		const duplicate = await addPlayer('Ada', 'King');
+		const alan = await addPlayer('Alan', 'Turing');
+		const sunday = await addWeeklyTournament('Sunday Noon');
+		await postWeeklyResult(sunday, '2026-12-06', [[duplicate, '1'], [alan, '2']]);
+		await postWeeklyResult(sunday, '2026-12-13', [[alan, '1'], [survivor, '2']]);
+		const rows = async () =>
+			(await room.getSeriesLeaderboard())?.rows.map((r) => [r.rankLabel, `${r.firstName} ${r.lastName}`, r.points, r.played, r.cashes, r.wins]);
+		expect(await rows()).toEqual([
+			['1', 'Alan Turing', 19, 2, 2, 1],
+			['2', 'Ada King', 11, 1, 1, 1],
+			['3', 'Ada Lovelace', 8, 1, 1, 0]
+		]);
+
+		expect(await room.mergePlayers(duplicate, survivor)).toEqual({ ok: true });
+
+		expect(await rows()).toEqual([
+			['T-1', 'Ada Lovelace', 19, 2, 2, 1],
+			['T-1', 'Alan Turing', 19, 2, 2, 1]
 		]);
 	});
 

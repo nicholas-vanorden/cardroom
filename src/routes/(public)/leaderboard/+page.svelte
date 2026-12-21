@@ -12,71 +12,146 @@
 	<title>{pageTitle('Leaderboard')}</title>
 </svelte:head>
 
-<h1>Leaderboard</h1>
+<div class="top">
+	<div class="heading">
+		<h1>Leaderboard</h1>
+		<p class="intro">Players ranked by total Payouts. Only Tournaments marked to count toward the Leaderboard are included.</p>
+	</div>
 
-<p class="intro">Players ranked by total Payouts. Only Tournaments marked to count toward the Leaderboard are included.</p>
-
-{#if data.leaderboard.years.length > 0}
-	<form method="get" class="period">
-		<label>
-			Show
-			<select name="year" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
+	{#if data.leaderboard.years.length > 0}
+		<form method="get" class="period">
+			<label for="year">Show</label>
+			<select id="year" name="year" onchange={(e) => e.currentTarget.form?.requestSubmit()}>
 				<option value="" selected={data.leaderboard.year === null}>All time</option>
 				{#each data.leaderboard.years as year (year)}
 					<option value={String(year)} selected={data.leaderboard.year === year}>{year}</option>
 				{/each}
 			</select>
-		</label>
-		<noscript><button type="submit">Show</button></noscript>
-	</form>
-{/if}
+			<noscript><button type="submit" class="cream-outline">Show</button></noscript>
+		</form>
+	{/if}
+</div>
 
 {#if data.leaderboard.rows.length === 0}
-	<p>No Results count toward the Leaderboard for {period} yet.</p>
+	<p class="message notice">No Results count toward the Leaderboard for {period} yet.</p>
 {:else}
-	<table>
-		<thead>
-			<tr>
-				<th scope="col">Rank</th>
-				<th scope="col">Player</th>
-				<th scope="col" class="number">Total Payouts</th>
-				<th scope="col" class="number">Cashes</th>
-				<th scope="col">Best finish</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each data.leaderboard.rows as row (row.player.id)}
+	<div class="scroll">
+		<table>
+			<thead>
 				<tr>
-					<td>{row.rank}</td>
-					<td>{row.player.firstName} {row.player.lastName}</td>
-					<td class="number">{formatDollars(row.totalPayoutCents)}</td>
-					<td class="number">{row.cashes}</td>
-					<td>{row.bestFinish}</td>
+					<th scope="col" class="rank">Rank</th>
+					<th scope="col" class="player">Player</th>
+					<th scope="col" class="number total">Total Payouts</th>
+					<th scope="col" class="number cashes">Cashes</th>
+					<th scope="col" class="best">Best finish</th>
 				</tr>
-			{/each}
-		</tbody>
-	</table>
+			</thead>
+			<tbody>
+				{#each data.leaderboard.rows as row (row.player.id)}
+					<tr>
+						<td class="rank" class:top-rank={row.rank === 1}>{row.rank}</td>
+						<th scope="row">{row.player.firstName} {row.player.lastName}</th>
+						<td class="number total">{formatDollars(row.totalPayoutCents)}</td>
+						<td class="number secondary">{row.cashes}</td>
+						<td class="secondary">{row.bestFinish}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 {/if}
 
 <style>
+	.top {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 16px 32px;
+		margin-bottom: 28px;
+	}
+
+	.heading {
+		flex: 1 1 420px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	h1 {
+		margin: 0;
+	}
+
 	.intro {
-		color: #52525b;
+		margin: 0;
+		color: var(--color-text-muted);
+		font-size: 18px;
 	}
+
 	.period {
-		margin-bottom: 1rem;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		max-width: 100%;
 	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		background: var(--color-surface);
+
+	.period label {
+		color: var(--color-text-muted);
+		font-size: 17px;
+		font-weight: 600;
 	}
-	th,
-	td {
-		padding: 0.5rem 0.75rem;
-		border-bottom: 1px solid #d4d4d8;
-		text-align: left;
+
+	.scroll {
+		overflow-x: auto;
 	}
-	.number {
-		text-align: right;
+
+	/* Line the display-font rank up with the rest of its row. */
+	tbody > tr > * {
+		vertical-align: baseline;
+	}
+
+	th.rank {
+		width: 13%;
+	}
+
+	td.rank {
+		color: var(--color-text-label);
+		font-family: var(--font-display);
+		font-size: 21px;
+		font-weight: 700;
+	}
+
+	td.rank.top-rank {
+		color: var(--color-gold);
+	}
+
+	tbody th {
+		font-weight: 600;
+	}
+
+	td.total {
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.secondary {
+		color: var(--color-text-label);
+	}
+
+	@media (max-width: 640px) {
+		.heading {
+			flex-basis: 100%;
+		}
+
+		.period {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 6px;
+			width: 100%;
+		}
+
+		td.rank {
+			font-size: 19px;
+		}
 	}
 </style>

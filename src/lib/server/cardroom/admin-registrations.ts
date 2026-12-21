@@ -3,6 +3,7 @@ import {
 	findNamesake,
 	nameTaken,
 	parseDetails,
+	sameName,
 	toPlayer,
 	type Player,
 	type PlayerClashes,
@@ -88,9 +89,16 @@ export function adminRegistrationOperations(db: D1Database) {
 		const owner =
 			email === null
 				? null
-				: await db.prepare(`SELECT id FROM players WHERE email = ?`).bind(email).first<{ id: number }>();
-		const namesake = await findNamesake(db, parsed.details, owner?.id ?? null);
-		if (namesake) return { ok: false, result: { outcome: 'invalid', ...nameTaken(namesake) } };
+				: await db
+						.prepare(`SELECT id, first_name AS firstName, last_name AS lastName FROM players WHERE email = ?`)
+						.bind(email)
+						.first<{ id: number; firstName: string; lastName: string }>();
+		// As in updatePlayer, only a new or changed name is checked, so a Player who shares a name
+		// through online registration can still be registered by hand under it.
+		if (!owner || !sameName(parsed.details, owner)) {
+			const namesake = await findNamesake(db, parsed.details, owner?.id ?? null);
+			if (namesake) return { ok: false, result: { outcome: 'invalid', ...nameTaken(namesake) } };
+		}
 
 		const row = await db
 			.prepare(

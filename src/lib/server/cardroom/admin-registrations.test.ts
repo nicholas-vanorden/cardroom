@@ -265,6 +265,27 @@ describe('the name rule for a Player entered by hand', () => {
 		expect(result).toEqual({ outcome: 'confirmed' });
 	});
 
+	it('lets an email\'s Player keep a name they already share through online registration', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		await room.register(
+			tournament.id,
+			{ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '' },
+			beforeDeadline
+		);
+		const later = await createPublished({ name: 'Later Game' });
+
+		const result = await room.addRegistration(
+			later.id,
+			phoneIn('Nick', { lastName: 'Smith', email: 'nick@example.com' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		expect(result).toEqual({ outcome: 'confirmed' });
+	});
+
 	it('allows the same first name with another last name or initial', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();

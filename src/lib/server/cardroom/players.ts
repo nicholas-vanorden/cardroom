@@ -92,7 +92,7 @@ export function parseDetails(fields: PlayerFields): { ok: true; details: PlayerD
 }
 
 /** Whether two names are the same Player's name: first and last names equal, trimmed and ignoring case. */
-function sameName(a: { firstName: string; lastName: string }, b: { firstName: string; lastName: string }): boolean {
+export function sameName(a: { firstName: string; lastName: string }, b: { firstName: string; lastName: string }): boolean {
 	const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
 	return same(a.firstName, b.firstName) && same(a.lastName, b.lastName);
 }

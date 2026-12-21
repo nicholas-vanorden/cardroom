@@ -6,11 +6,14 @@
 	let {
 		tournament,
 		figures = true,
+		seats = true,
 		notes = true
 	}: {
 		tournament: PublicTournament;
 		/** Whether to list the Buy-in, starting chips and seats. Off where a page shows them separately. */
 		figures?: boolean;
+		/** Whether to list the seats, when `figures` is on. Off where the page outlives the count, such as a printed Flyer. */
+		seats?: boolean;
 		/** Whether to show the notes under the list. Off where a page shows them separately. */
 		notes?: boolean;
 	} = $props();
@@ -59,7 +62,7 @@
 		</dd>
 	{/if}
 
-	{#if figures}
+	{#if figures && seats}
 		<dt>Seats</dt>
 		<dd>{tournament.seatLimit}</dd>
 	{/if}

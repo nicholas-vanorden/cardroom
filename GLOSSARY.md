@@ -56,6 +56,10 @@ _Avoid_: Live, active, open
 A **Published** **Tournament** that will not be played. Its **Registrations** are void.
 _Avoid_: Deleted, called off
 
+**Flyer**:
+The printable page for a **Published** **Tournament**, with its details and a QR code to its register page, that an **Admin** posts around town.
+_Avoid_: Poster, handout, QR page
+
 ### Results
 
 **Entry**:

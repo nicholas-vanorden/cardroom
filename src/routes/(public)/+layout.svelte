@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { BRAND_NAME, CITY_STATE, STREET_ADDRESS } from '#lib/brand.ts';
+	import Hero from '#lib/components/Hero.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -38,6 +39,10 @@
 			{/each}
 		</nav>
 	</header>
+
+	{#if page.data.hero}
+		<Hero />
+	{/if}
 
 	<main class="suits">
 		<div class="content">

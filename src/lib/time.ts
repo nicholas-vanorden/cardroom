@@ -99,3 +99,11 @@ export function addCardRoomDays(local: string, days: number): string {
 	day.setUTCDate(day.getUTCDate() + days);
 	return `${day.toISOString().slice(0, 10)}T${time}`;
 }
+
+/**
+ * The start the Copy action suggests for a Tournament starting at `startsAt`:
+ * 4 weeks later, so the same day of the week, at the same Card Room time.
+ */
+export function copyStartSuggestion(startsAt: Date | string): string {
+	return addCardRoomDays(cardRoomDateTime(startsAt), 28);
+}

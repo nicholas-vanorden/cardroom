@@ -28,6 +28,11 @@
 		padding: 0.5rem 0.75rem;
 		border-radius: 0.375rem;
 		background: #fef3c7;
+		color: #1d1d1f;
 		font-size: 0.9rem;
+	}
+	/* Keeps the bar readable on the new dark theme until the admin layout ticket (#45) replaces it. */
+	.admin-bar a {
+		color: inherit;
 	}
 </style>

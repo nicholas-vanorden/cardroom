@@ -1,13 +1,9 @@
 <script lang="ts">
-	import favicon from '#lib/assets/favicon.svg';
+	import '../app.css';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 </script>
-
-<svelte:head>
-	<link rel="icon" href={favicon} />
-</svelte:head>
 
 <header>
 	<a class="brand" href="/">Eureka Card Room</a>
@@ -24,16 +20,6 @@
 </main>
 
 <style>
-	:global(body) {
-		margin: 0;
-		font-family: system-ui, sans-serif;
-		line-height: 1.5;
-		color: #1d1d1f;
-		background: #fafafa;
-	}
-	:global(h1) {
-		margin-top: 0;
-	}
 	header {
 		display: flex;
 		align-items: center;

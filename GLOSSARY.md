@@ -7,7 +7,7 @@ The public website and admin tools for a single poker card room in Eureka, Monta
 ### Venue and people
 
 **Card Room**:
-The single poker venue this site serves, located in Eureka, Montana. All times are the Card Room's local (Mountain) time.
+The single poker venue this site serves, located in Eureka, Montana. All times are the Card Room's local (Mountain) time. Its brand name, which Players see on the site and in email, is **93 Poker Room**; in code and docs it's still the Card Room.
 _Avoid_: Casino, club, venue, poker room
 
 **Player**:

@@ -1,6 +1,7 @@
 import { adminRegistrationOperations } from './admin-registrations.ts';
 import { cancellationOperations } from './cancellations.ts';
 import { leaderboardOperations } from './leaderboard.ts';
+import { logOperations } from './log.ts';
 import { outboxOperations } from './outbox.ts';
 import { playerMergeOperations } from './player-merge.ts';
 import { playerOperations } from './players.ts';
@@ -45,6 +46,15 @@ export type * from './series.ts';
 export type * from './tournament-lifecycle.ts';
 export type * from './tournament-edits.ts';
 export type * from './public-registrants.ts';
+export type {
+	ListLogOptions,
+	LogCursor,
+	LogEntry,
+	LogKind,
+	LogLevel,
+	LogPage,
+	NewLogEntry
+} from './log.ts';
 
 export { renderEmail, type RenderedEmail, type ReplyContact } from './emails.ts';
 
@@ -286,7 +296,8 @@ export function createCardRoom(db: D1Database) {
 		...outboxOperations(db),
 		...cancellationOperations(db),
 		...weeklyResultOperations(db),
-		...seriesOperations(db)
+		...seriesOperations(db),
+		...logOperations(db)
 	};
 }
 

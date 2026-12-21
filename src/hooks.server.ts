@@ -1,7 +1,9 @@
 import { dev } from '$app/env';
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { env } from 'cloudflare:workers';
 import { createAccessVerifier, type AccessVerifier } from '#lib/server/access.ts';
+import { cardRoom } from '#lib/server/card-room.ts';
+import { logServerError } from '#lib/server/error-log.ts';
 
 /** Stands in for the Cloudflare Access identity under `vite dev`, and nowhere else. */
 const DEVELOPMENT_ADMIN_EMAIL = 'admin@localhost';
@@ -63,4 +65,19 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.adminEmail = adminEmail;
 	}
 	return resolve(event);
+};
+
+/**
+ * Records an unexpected error (one the app didn't throw on purpose with `error()`) in the Log.
+ * SvelteKit still shows its generic error page; recording never gets in the way of that.
+ */
+export const handleError: HandleServerError = async ({ kind, error, event }) => {
+	if (kind !== 'unknown') return;
+	console.error(error);
+	await logServerError(
+		(entry) => cardRoom().record(entry),
+		error,
+		{ method: event.request.method, pathname: event.url.pathname, params: event.params },
+		new Date()
+	);
 };

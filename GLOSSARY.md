@@ -133,3 +133,9 @@ _Avoid_: Score, credits
 **Series Leaderboard**:
 The public ranking of **Players** in one **Series** by their total **Points**. It is separate from the payout **Leaderboard**.
 _Avoid_: Standings, points table, weekly leaderboard
+
+### Log
+
+**Log entry**:
+A record of something an **Admin**, a **Player** or the system did, such as cancelling a **Tournament**, registering online or a failed email. It names who did it, how serious it was (info, warning or error) and the Tournament or Player it was about. Log entries are kept 90 days.
+_Avoid_: Audit record, event, history

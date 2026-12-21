@@ -1,4 +1,5 @@
 import { renderEmail, type ReplyContact } from './emails.ts';
+import { logStatement } from './log.ts';
 import type { RegistrationStatus } from './registrations.ts';
 
 /**
@@ -160,8 +161,9 @@ export function outboxOperations(db: D1Database) {
 			let failed = 0;
 			for (const row of results) {
 				if (sent === allowance || sent + failed === maxSendsPerRun) break;
+				let content: EmailContent | undefined;
 				try {
-					const content = { kind: row.kind, data: JSON.parse(row.data) } as EmailContent;
+					content = { kind: row.kind, data: JSON.parse(row.data) } as EmailContent;
 					await send({
 						to: row.recipient,
 						...renderEmail(content, siteUrl, contact),
@@ -169,10 +171,19 @@ export function outboxOperations(db: D1Database) {
 					});
 				} catch (e) {
 					failed++;
-					await db
-						.prepare(`UPDATE outbox_emails SET attempts = attempts + 1, last_error = ? WHERE id = ?`)
-						.bind(e instanceof Error ? e.message : String(e), row.id)
-						.run();
+					const error = e instanceof Error ? e.message : String(e);
+					await db.batch([
+						db
+							.prepare(`UPDATE outbox_emails SET attempts = attempts + 1, last_error = ? WHERE id = ?`)
+							.bind(error, row.id),
+						logStatement(db, {
+							at: now,
+							kind: 'system',
+							level: 'error',
+							message: `Couldn't send the ${row.kind} email to ${row.recipient}: ${error}`,
+							tournamentId: content?.data.tournamentId ?? null
+						})
+					]);
 					continue;
 				}
 				sent++;
@@ -180,6 +191,15 @@ export function outboxOperations(db: D1Database) {
 					.prepare(`UPDATE outbox_emails SET sent_at = ?, attempts = attempts + 1 WHERE id = ?`)
 					.bind(at, row.id)
 					.run();
+			}
+			// A run that did nothing, as most do, leaves the Log alone.
+			if (sent > 0 || failed > 0) {
+				await logStatement(db, {
+					at: now,
+					kind: 'system',
+					level: failed > 0 ? 'warning' : 'info',
+					message: `Email run: sent ${sent}, failed ${failed}.`
+				}).run();
 			}
 			return { sent, failed };
 		},

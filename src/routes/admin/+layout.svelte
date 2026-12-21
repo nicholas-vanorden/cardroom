@@ -9,7 +9,8 @@
 	const sections = [
 		{ href: '/admin', label: 'Tournaments', alsoUnder: '/admin/tournaments/' },
 		{ href: '/admin/weekly', label: 'Weekly', alsoUnder: '/admin/weekly/' },
-		{ href: '/admin/players', label: 'Players', alsoUnder: '/admin/players/' }
+		{ href: '/admin/players', label: 'Players', alsoUnder: '/admin/players/' },
+		{ href: '/admin/log', label: 'Log', alsoUnder: '/admin/log/' }
 	];
 
 	function isCurrent(section: (typeof sections)[number], pathname: string): boolean {

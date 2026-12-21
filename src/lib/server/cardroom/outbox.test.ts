@@ -455,3 +455,57 @@ describe('the no-reply line', () => {
 		expect(renderEmail(cancelled, SITE_URL).text).not.toContain('Replies to this address');
 	});
 });
+
+describe('the Log of a run', () => {
+	const systemLog = async () =>
+		(await createCardRoom(env.DB).listLog({ kind: 'system', limit: 50 })).entries;
+
+	it('records one entry with the counts when something was sent', async () => {
+		await queueConfirmations('a@example.com', 'b@example.com');
+
+		await deliver(recordingSender().send, sendAt);
+
+		expect(await systemLog()).toEqual([
+			expect.objectContaining({
+				at: sendAt.toISOString(),
+				kind: 'system',
+				level: 'info',
+				actor: null,
+				message: 'Email run: sent 2, failed 0.'
+			})
+		]);
+	});
+
+	it('records nothing when there was nothing to send', async () => {
+		await deliver(recordingSender().send, sendAt);
+
+		expect(await systemLog()).toEqual([]);
+	});
+
+	it('records nothing when the daily cap held everything back', async () => {
+		await queueConfirmations('a@example.com', 'b@example.com');
+		await deliver(recordingSender().send, sendAt, 1);
+
+		await deliver(recordingSender().send, new Date('2026-12-10T18:10:00Z'), 1);
+
+		expect((await systemLog()).map((e) => e.message)).toEqual(['Email run: sent 1, failed 0.']);
+	});
+
+	it('records an error for each failed email, linked to its Tournament, and a warning for the run', async () => {
+		const tournament = await queueConfirmations('bounce@example.com', 'fine@example.com', 'gone@example.com');
+		const sender = recordingSender((email) =>
+			email.to === 'fine@example.com' ? null : 'Resend responded 422: invalid recipient'
+		);
+
+		await deliver(sender.send, sendAt);
+
+		const log = await systemLog();
+		expect(log.map((e) => [e.level, e.message])).toEqual([
+			['warning', 'Email run: sent 1, failed 2.'],
+			['error', "Couldn't send the confirmation email to gone@example.com: Resend responded 422: invalid recipient"],
+			['error', "Couldn't send the confirmation email to bounce@example.com: Resend responded 422: invalid recipient"]
+		]);
+		expect(log[1].tournamentId).toBe(tournament.id);
+		expect(log[2].tournamentId).toBe(tournament.id);
+	});
+});

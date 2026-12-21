@@ -17,10 +17,15 @@ function dailyCap(configured: string | undefined): number {
 }
 
 /**
- * The Worker's Cron Trigger handler: delivers the email outbox through Resend (spec #3).
- * Added to the Worker the adapter generates by `vite-plugin-scheduled-handler.ts`.
+ * The Worker's Cron Trigger handler: prunes the Log (ADR 0009) and delivers the email outbox
+ * through Resend (spec #3). Added to the Worker the adapter generates by
+ * `vite-plugin-scheduled-handler.ts`.
  */
 export async function scheduled(controller: ScheduledController, env: Env): Promise<void> {
+	const cardRoom = createCardRoom(env.DB);
+	const now = new Date(controller.scheduledTime);
+	await cardRoom.pruneLog(now);
+
 	const apiKey = env.RESEND_API_KEY;
 	const from = env.EMAIL_FROM.trim();
 	const siteUrl = env.SITE_URL.trim();
@@ -30,9 +35,9 @@ export async function scheduled(controller: ScheduledController, env: Env): Prom
 		return;
 	}
 
-	const result = await createCardRoom(env.DB).deliverOutbox({
+	const result = await cardRoom.deliverOutbox({
 		send: resendSender({ apiKey, from }),
-		now: new Date(controller.scheduledTime),
+		now,
 		dailyCap: dailyCap(env.EMAIL_DAILY_CAP),
 		maxSendsPerRun: MAX_SENDS_PER_RUN,
 		siteUrl,

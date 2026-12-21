@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
-	<title>Admin · Players</title>
+	<title>{pageTitle('Admin · Players')}</title>
 </svelte:head>
 
 <h1>Players</h1>

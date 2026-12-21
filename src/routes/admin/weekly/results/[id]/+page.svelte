@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import WeeklyResultForm from '#lib/components/WeeklyResultForm.svelte';
 	import { formatCalendarDate } from '#lib/weekly.ts';
 	import type { PageProps } from './$types';
@@ -11,7 +12,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · {data.weeklyResult.weeklyTournament.name} · {formatCalendarDate(data.weeklyResult.date)}</title>
+	<title>{pageTitle(`Admin · ${data.weeklyResult.weeklyTournament.name} · ${formatCalendarDate(data.weeklyResult.date)}`)}</title>
 </svelte:head>
 
 <p><a href="/admin/weekly">← Weekly</a></p>

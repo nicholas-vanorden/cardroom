@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import TournamentForm from '#lib/components/TournamentForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -6,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · New tournament</title>
+	<title>{pageTitle('Admin · New tournament')}</title>
 </svelte:head>
 
 <h1>New tournament</h1>

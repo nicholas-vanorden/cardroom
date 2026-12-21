@@ -1,11 +1,13 @@
 <!--
 	Picks a Player for an Admin: an existing one from a search, so regulars don't become
-	duplicates, or a new one (first and last name required, email optional). It talks to
+	duplicates, or a new one (first and last name required, email and phone optional). A new
+	Player whose name or email another Player has is refused, and the error offers to pick them. It talks to
 	/admin/players and calls `onpick` with the chosen Player. It renders no <form>, so it can sit
 	inside one.
 -->
 <script lang="ts">
-	import type { AddPlayerResult, NewPlayerErrors, Player } from '#lib/server/cardroom/index.ts';
+	import PlayerFieldError from '#lib/components/PlayerFieldError.svelte';
+	import type { AddPlayerResult, NewPlayerErrors, Player, PlayerClashes } from '#lib/server/cardroom/index.ts';
 
 	let {
 		onpick,
@@ -24,8 +26,10 @@
 	let searchFailed = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
-	let newPlayer = $state({ firstName: '', lastName: '', email: '' });
+	const blank = () => ({ firstName: '', lastName: '', email: '', phone: '' });
+	let newPlayer = $state(blank());
 	let errors = $state<NewPlayerErrors>({});
+	let clashes = $state<PlayerClashes>({});
 	let adding = $state(false);
 	let addFailed = $state(false);
 
@@ -55,6 +59,17 @@
 		found = [];
 	}
 
+	/** Picks the other Player a refused new Player clashed with, and clears the new Player. */
+	function pickClash(player: Player) {
+		errors = {};
+		clashes = {};
+		newPlayer = blank();
+		pick(player);
+	}
+
+	/** The clashing Player, when they can be picked; one already chosen is only named. */
+	const pickable = (player: Player | undefined) => (player && !exclude.includes(player.id) ? player : undefined);
+
 	async function addNew() {
 		adding = true;
 		addFailed = false;
@@ -67,10 +82,12 @@
 			const result: AddPlayerResult = await response.json();
 			if (result.ok) {
 				errors = {};
-				newPlayer = { firstName: '', lastName: '', email: '' };
+				clashes = {};
+				newPlayer = blank();
 				pick(result.player);
 			} else {
 				errors = result.errors;
+				clashes = result.clashes ?? {};
 			}
 		} catch {
 			addFailed = true;
@@ -142,13 +159,13 @@
 				{#if errors.firstName}<span class="field-error">{errors.firstName}</span>{/if}
 			</label>
 			<label>
-				Last name
+				Last name/initial
 				<input
 					bind:value={newPlayer.lastName}
 					onkeydown={onEnter(addNew)}
 					aria-invalid={!!errors.lastName}
 				/>
-				{#if errors.lastName}<span class="field-error">{errors.lastName}</span>{/if}
+				<PlayerFieldError message={errors.lastName} player={pickable(clashes.lastName)} onpick={pickClash} />
 			</label>
 			<label>
 				Email <small>(optional)</small>
@@ -158,7 +175,11 @@
 					onkeydown={onEnter(addNew)}
 					aria-invalid={!!errors.email}
 				/>
-				{#if errors.email}<span class="field-error">{errors.email}</span>{/if}
+				<PlayerFieldError message={errors.email} player={pickable(clashes.email)} onpick={pickClash} />
+			</label>
+			<label>
+				Phone <small>(optional)</small>
+				<input type="tel" bind:value={newPlayer.phone} onkeydown={onEnter(addNew)} />
 			</label>
 			<button type="button" class="cream-outline" onclick={addNew} disabled={adding}>Add new Player</button>
 			{#if addFailed}<p class="field-error" role="alert">The Player couldn't be added. Try again.</p>{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PlayerFieldError from '#lib/components/PlayerFieldError.svelte';
 	import { pageTitle } from '#lib/brand.ts';
 	import type { Player, PlayerFields } from '#lib/server/cardroom/index.ts';
 	import type { PageProps } from './$types';
@@ -9,6 +10,7 @@
 
 	let values: PlayerFields = $derived(form?.values ?? data.values);
 	let errors = $derived(form?.errors ?? {});
+	let clashes = $derived(form?.clashes ?? {});
 
 	function confirmMerge(survivor: Player) {
 		return (event: SubmitEvent) => {
@@ -45,14 +47,14 @@
 		{@render error('firstName')}
 	</label>
 	<label>
-		Last name
+		Last name/initial
 		<input name="lastName" value={values.lastName} required aria-invalid={!!errors.lastName} />
-		{@render error('lastName')}
+		<PlayerFieldError message={errors.lastName} player={clashes.lastName} />
 	</label>
 	<label>
 		Email <small>(optional)</small>
 		<input type="email" name="email" value={values.email} aria-invalid={!!errors.email} />
-		{@render error('email')}
+		<PlayerFieldError message={errors.email} player={clashes.email} />
 	</label>
 	<label>
 		Phone <small>(optional)</small>

@@ -125,7 +125,7 @@ describe('merging a duplicate Player into a surviving Player', () => {
 	it("moves the duplicate's Registrations and Entries to the survivor, then deletes the duplicate", async () => {
 		const room = createCardRoom(env.DB);
 		const survivor = await addPlayer('Ada', 'Lovelace', 'ada@example.com');
-		const duplicate = await addPlayer('Ada', 'Lovelace', 'countess@example.com');
+		const duplicate = await addPlayer('Ada', 'King', 'countess@example.com'); // renamed Ada Lovelace by registering online
 		const other = await addPlayer('Alan', 'Turing', 'alan@example.com');
 		const upcoming = await createPublished({ startsAt: '2026-12-17T19:00', seatLimit: '1' });
 		await register(upcoming, 'alan@example.com', 'Alan', 'Turing');
@@ -147,7 +147,7 @@ describe('merging a duplicate Player into a surviving Player', () => {
 	it("moves a duplicate's cancelled Registration even where the survivor is registered", async () => {
 		const room = createCardRoom(env.DB);
 		const survivor = await addPlayer('Ada', 'Lovelace', 'ada@example.com');
-		const duplicate = await addPlayer('Ada', 'Lovelace', 'countess@example.com');
+		const duplicate = await addPlayer('Ada', 'King', 'countess@example.com'); // renamed Ada Lovelace by registering online
 		const upcoming = await createPublished();
 		await register(upcoming, 'countess@example.com', 'Ada', 'Lovelace');
 		const cancelled = await room.cancelByToken(await cancelToken('countess@example.com'), beforeDeadline);

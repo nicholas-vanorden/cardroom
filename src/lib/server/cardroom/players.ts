@@ -17,6 +17,8 @@ export interface NewPlayerFields {
 	lastName: string;
 	/** Optional; blank when not given. */
 	email: string;
+	/** Optional; blank or left out when not given. */
+	phone?: string;
 }
 
 export type NewPlayerErrors = Partial<Record<keyof NewPlayerFields, string>>;
@@ -33,13 +35,21 @@ export interface PlayerFields {
 
 export type PlayerErrors = Partial<Record<keyof PlayerFields, string>>;
 
+/**
+ * The other Player who already has the email or the name an Admin entered, so the field's error
+ * can link to them. Each field's error message names them as "<first name> <last name>".
+ */
+export type PlayerClashes = Partial<Record<'email' | 'lastName', Player>>;
+
 export type UpdatePlayerResult =
 	| { ok: true; player: Player }
-	| { ok: false; errors: PlayerErrors }
+	| { ok: false; errors: PlayerErrors; clashes?: PlayerClashes }
 	/** The Player doesn't exist. */
 	| { ok: false; error: string };
 
-export type AddPlayerResult = { ok: true; player: Player } | { ok: false; errors: NewPlayerErrors };
+export type AddPlayerResult =
+	| { ok: true; player: Player }
+	| { ok: false; errors: NewPlayerErrors; clashes?: PlayerClashes };
 
 /** A players row, as selected with PLAYER_COLUMNS. */
 export interface PlayerRow {
@@ -81,6 +91,43 @@ export function parseDetails(fields: PlayerFields): { ok: true; details: PlayerD
 	return { ok: true, details: { firstName, lastName, email, phone: fields.phone.trim() || null } };
 }
 
+/** Whether two names are the same Player's name: first and last names equal, trimmed and ignoring case. */
+export function sameName(a: { firstName: string; lastName: string }, b: { firstName: string; lastName: string }): boolean {
+	const same = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+	return same(a.firstName, b.firstName) && same(a.lastName, b.lastName);
+}
+
+/**
+ * The Player, other than `exceptId`, whose name is the same as this one once both are trimmed
+ * and compared ignoring case, or null if there's none. An Admin may not add or rename a Player
+ * to another Player's name; online registration may (it is never refused for its name).
+ */
+export async function findNamesake(
+	db: D1Database,
+	name: { firstName: string; lastName: string },
+	exceptId: number | null
+): Promise<Player | null> {
+	const row = await db
+		.prepare(
+			`SELECT ${PLAYER_COLUMNS} FROM players
+			WHERE TRIM(first_name) = ? COLLATE NOCASE AND TRIM(last_name) = ? COLLATE NOCASE AND id IS NOT ?
+			ORDER BY id LIMIT 1`
+		)
+		.bind(name.firstName.trim(), name.lastName.trim(), exceptId)
+		.first<PlayerRow>();
+	return row ? toPlayer(row) : null;
+}
+
+/** The last-name error for a name `namesake` already has. */
+export function nameTaken(namesake: Player): { errors: { lastName: string }; clashes: { lastName: Player } } {
+	return {
+		errors: {
+			lastName: `There's already a Player named ${namesake.firstName} ${namesake.lastName}. Add a last name or initial, or pick them from the search.`
+		},
+		clashes: { lastName: namesake }
+	};
+}
+
 export function toPlayer(row: PlayerRow): Player {
 	return {
 		id: row.id,
@@ -112,31 +159,47 @@ export function playerOperations(db: D1Database) {
 	}
 
 	return {
-		/** Adds a Player an Admin entered by hand, such as a walk-in. Their email is optional. */
+		/**
+		 * Adds a Player an Admin entered by hand, such as a walk-in. Their email and phone are
+		 * optional. Refused when another Player already has the email or the name.
+		 */
 		async addPlayer(fields: NewPlayerFields, now: Date): Promise<AddPlayerResult> {
-			const parsed = parseDetails({ ...fields, phone: '' });
+			const parsed = parseDetails({ ...fields, phone: fields.phone ?? '' });
 			if (!parsed.ok) return parsed;
-			const { firstName, lastName, email } = parsed.details;
+			const { firstName, lastName, email, phone } = parsed.details;
+
+			const emailTaken = async (): Promise<AddPlayerResult | null> => {
+				if (email === null) return null;
+				const owner = await db
+					.prepare(`SELECT ${PLAYER_COLUMNS} FROM players WHERE email = ?`)
+					.bind(email)
+					.first<PlayerRow>();
+				if (!owner) return null;
+				return {
+					ok: false,
+					errors: {
+						email: `${owner.first_name} ${owner.last_name} already has this email. Pick them from the search instead.`
+					},
+					clashes: { email: toPlayer(owner) }
+				};
+			};
+
+			const taken = await emailTaken();
+			if (taken) return taken;
+			const namesake = await findNamesake(db, parsed.details, null);
+			if (namesake) return { ok: false, ...nameTaken(namesake) };
 
 			const row = await db
 				.prepare(
-					`INSERT INTO players (first_name, last_name, email, created_at) VALUES (?, ?, ?, ?)
+					`INSERT INTO players (first_name, last_name, email, phone, created_at) VALUES (?, ?, ?, ?, ?)
 					ON CONFLICT (email) DO NOTHING
 					RETURNING ${PLAYER_COLUMNS}`
 				)
-				.bind(firstName, lastName, email, now.toISOString())
+				.bind(firstName, lastName, email, phone, now.toISOString())
 				.first<PlayerRow>();
 			if (row) return { ok: true, player: toPlayer(row) };
-
-			const existing = await db
-				.prepare(`SELECT first_name, last_name FROM players WHERE email = ?`)
-				.bind(email)
-				.first<{ first_name: string; last_name: string }>();
-			const name = existing ? `${existing.first_name} ${existing.last_name}` : 'Another Player';
-			return {
-				ok: false,
-				errors: { email: `${name} already has this email. Pick them from the search instead.` }
-			};
+			// Another request took the email between the check and the insert.
+			return (await emailTaken())!;
 		},
 
 		/** A Player, or null if there's none with this ID. */
@@ -145,25 +208,42 @@ export function playerOperations(db: D1Database) {
 			return row ? toPlayer(row) : null;
 		},
 
-		/** Replaces a Player's name, email and phone with what an Admin entered. */
+		/**
+		 * Replaces a Player's name, email and phone with what an Admin entered. Refused when another
+		 * Player has the email, or when the name changes to another Player's name. A save that
+		 * leaves the name as it was (ignoring case) isn't checked, so a Player who shares a name
+		 * through online registration can still be edited.
+		 */
 		async updatePlayer(id: number, fields: PlayerFields): Promise<UpdatePlayerResult> {
 			const parsed = parseDetails(fields);
 			if (!parsed.ok) return parsed;
 			const { firstName, lastName, email, phone } = parsed.details;
 
+			const current = await db
+				.prepare(`SELECT ${PLAYER_COLUMNS} FROM players WHERE id = ?`)
+				.bind(id)
+				.first<PlayerRow>();
+			if (!current) return { ok: false, error: 'Player not found.' };
+
 			if (email !== null) {
 				const other = await db
-					.prepare(`SELECT first_name, last_name FROM players WHERE email = ? AND id <> ?`)
+					.prepare(`SELECT ${PLAYER_COLUMNS} FROM players WHERE email = ? AND id <> ?`)
 					.bind(email, id)
-					.first<{ first_name: string; last_name: string }>();
+					.first<PlayerRow>();
 				if (other) {
 					return {
 						ok: false,
 						errors: {
 							email: `${other.first_name} ${other.last_name} already has this email. If they are the same person, merge the two Players instead.`
-						}
+						},
+						clashes: { email: toPlayer(other) }
 					};
 				}
+			}
+
+			if (!sameName(parsed.details, toPlayer(current))) {
+				const namesake = await findNamesake(db, parsed.details, id);
+				if (namesake) return { ok: false, ...nameTaken(namesake) };
 			}
 
 			const row = await db

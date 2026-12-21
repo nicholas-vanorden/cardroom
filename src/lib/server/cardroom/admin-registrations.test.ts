@@ -206,6 +206,102 @@ describe('matching a Player by email', () => {
 	});
 });
 
+describe('the name rule for a Player entered by hand', () => {
+	const nameTaken =
+		"There's already a Player named Nick Smith. Add a last name or initial, or pick them from the search.";
+
+	it('refuses a new Player whose name another Player has, ignoring case and spaces, and adds nothing', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const added = await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		if (!added.ok) throw new Error('expected a Player');
+
+		const result = await room.addRegistration(
+			tournament.id,
+			phoneIn(' nick', { lastName: 'SMITH  ' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		expect(result).toEqual({
+			outcome: 'invalid',
+			errors: { lastName: nameTaken },
+			clashes: { lastName: added.player }
+		});
+		expect(await lineup(tournament.id)).toEqual([]);
+		expect(await room.listPlayers('')).toHaveLength(1);
+	});
+
+	it('refuses renaming the Player an email belongs to into another Player\'s name', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const nick = await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		if (!nick.ok) throw new Error('expected a Player');
+		await room.addPlayer({ firstName: 'Nick', lastName: 'S', email: 'nick@example.com' }, created);
+
+		const result = await room.addRegistration(
+			tournament.id,
+			phoneIn('Nick', { lastName: 'Smith', email: 'nick@example.com' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		expect(result).toEqual({ outcome: 'invalid', errors: { lastName: nameTaken }, clashes: { lastName: nick.player } });
+		expect((await room.searchPlayers('nick@example.com'))[0].lastName).toBe('S');
+	});
+
+	it('lets an email\'s Player keep their own name', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com' }, created);
+
+		const result = await room.addRegistration(
+			tournament.id,
+			phoneIn('nick', { lastName: 'smith', email: 'nick@example.com' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		expect(result).toEqual({ outcome: 'confirmed' });
+	});
+
+	it('lets an email\'s Player keep a name they already share through online registration', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		await room.register(
+			tournament.id,
+			{ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '' },
+			beforeDeadline
+		);
+		const later = await createPublished({ name: 'Later Game' });
+
+		const result = await room.addRegistration(
+			later.id,
+			phoneIn('Nick', { lastName: 'Smith', email: 'nick@example.com' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		expect(result).toEqual({ outcome: 'confirmed' });
+	});
+
+	it('allows the same first name with another last name or initial', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+
+		const result = await room.addRegistration(
+			tournament.id,
+			phoneIn('Nick', { lastName: 'S' }),
+			{ overSeatLimit: false },
+			beforeDeadline
+		);
+
+		expect(result).toEqual({ outcome: 'confirmed' });
+	});
+});
+
 describe('picking an existing Player', () => {
 	it('registers that Player, without changing their details', async () => {
 		const room = createCardRoom(env.DB);

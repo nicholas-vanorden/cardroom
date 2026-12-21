@@ -41,7 +41,7 @@
 			{@render error('firstName')}
 		</label>
 		<label>
-			<span>Last name</span>
+			<span>Last name/initial</span>
 			<input
 				name="lastName"
 				autocomplete="family-name"

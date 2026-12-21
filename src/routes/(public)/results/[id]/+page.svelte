@@ -34,7 +34,7 @@
 			<tbody>
 				{#each result.cashes as cash}
 					<tr>
-						<td class="place" class:chop={cash.placeLabel.startsWith('T-')}>{cash.placeLabel}</td>
+						<td class="place" class:gold={cash.placeLabel === '1st' || cash.placeLabel.startsWith('T-')}>{cash.placeLabel}</td>
 						<th scope="row">{cash.playerName}</th>
 						<td class="number payout">{formatDollars(cash.payoutCents)}</td>
 					</tr>
@@ -107,7 +107,8 @@
 		white-space: nowrap;
 	}
 
-	td.place.chop {
+	/* The winner and every Chop stand out in gold. */
+	td.place.gold {
 		color: var(--color-gold);
 	}
 

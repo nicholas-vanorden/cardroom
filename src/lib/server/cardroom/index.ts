@@ -45,7 +45,7 @@ export type * from './tournament-lifecycle.ts';
 export type * from './tournament-edits.ts';
 export type * from './public-registrants.ts';
 
-export { renderEmail, type RenderedEmail } from './emails.ts';
+export { renderEmail, type RenderedEmail, type ReplyContact } from './emails.ts';
 
 export type {
 	DeliverOutboxOptions,

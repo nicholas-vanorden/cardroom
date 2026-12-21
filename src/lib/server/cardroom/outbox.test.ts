@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
 	createCardRoom,
 	renderEmail,
+	type EmailContent,
 	type EmailSender,
+	type ReplyContact,
 	type OutgoingEmail,
 	type RegistrationFields,
 	type TournamentFields
@@ -71,8 +73,24 @@ function recordingSender(fail: (email: OutgoingEmail) => string | null = () => n
 	return { send, sent, recipients: () => sent.map((e) => e.to) };
 }
 
-function deliver(send: EmailSender, now: Date, dailyCap = 100, maxSendsPerRun = 40) {
-	return createCardRoom(env.DB).deliverOutbox({ send, now, dailyCap, maxSendsPerRun, siteUrl: SITE_URL });
+/** No one to call or text: the no-reply line is left off. */
+const NO_CONTACT = { name: '', number: '' };
+
+function deliver(
+	send: EmailSender,
+	now: Date,
+	dailyCap = 100,
+	maxSendsPerRun = 40,
+	contact: ReplyContact = NO_CONTACT
+) {
+	return createCardRoom(env.DB).deliverOutbox({
+		send,
+		now,
+		dailyCap,
+		maxSendsPerRun,
+		siteUrl: SITE_URL,
+		contact
+	});
 }
 
 describe('delivering the outbox', () => {
@@ -215,7 +233,7 @@ describe('email text', () => {
 					"Can't make it? Cancel your registration so someone else can have the seat:",
 					`https://cardroom.example${cancelPath}`,
 					'',
-					'The Card Room, Eureka, Montana'
+					'93 Poker Room, Eureka, MT'
 				].join('\n'),
 				idempotencyKey: `outbox-${queued.id}`
 			}
@@ -253,7 +271,7 @@ describe('email text', () => {
 				'No longer want a spot? Cancel your registration:',
 				'https://cardroom.example/cancel/abc',
 				'',
-				'The Card Room, Eureka, Montana'
+				'93 Poker Room, Eureka, MT'
 			].join('\n')
 		});
 	});
@@ -287,7 +305,7 @@ describe('email text', () => {
 				"Can't make it? Cancel your registration so someone else can have the seat:",
 				'https://cardroom.example/cancel/abc',
 				'',
-				'The Card Room, Eureka, Montana'
+				'93 Poker Room, Eureka, MT'
 			].join('\n')
 		});
 	});
@@ -326,7 +344,7 @@ describe('email text', () => {
 				"Can't make it now? Cancel your registration so someone else can have the seat:",
 				'https://cardroom.example/cancel/abc',
 				'',
-				'The Card Room, Eureka, Montana'
+				'93 Poker Room, Eureka, MT'
 			].join('\n')
 		});
 	});
@@ -376,8 +394,64 @@ describe('email text', () => {
 				'Friday Deepstack on Fri, Dec 18, 2026, 6:30 PM MST has been cancelled and will not be played.',
 				"Your registration is void, and there's nothing you need to do.",
 				'',
-				'The Card Room, Eureka, Montana'
+				'93 Poker Room, Eureka, MT'
 			].join('\n')
 		});
+	});
+});
+
+describe('the no-reply line', () => {
+	const cancelled: EmailContent = {
+		kind: 'tournament cancelled',
+		data: {
+			tournamentId: 7,
+			tournamentName: 'Friday Deepstack',
+			startsAt: '2026-12-19T01:30:00.000Z',
+			firstName: 'Ada',
+			lastName: 'Lovelace'
+		}
+	};
+	const NO_REPLY = "Replies to this address aren't read. Questions? Call or text Dana at 406-555-0123.";
+
+	it('ends every sent email, after the sign-off, when both contact settings are set', async () => {
+		await queueConfirmations('ada@example.com');
+		const sender = recordingSender();
+
+		await deliver(sender.send, sendAt, 100, 40, { name: 'Dana', number: '406-555-0123' });
+
+		expect(sender.sent).toHaveLength(1);
+		expect(sender.sent[0].text.endsWith(`\n\n93 Poker Room, Eureka, MT\n\n${NO_REPLY}`)).toBe(true);
+	});
+
+	it('ends an email with who to call or text', () => {
+		const email = renderEmail(cancelled, SITE_URL, { name: ' Dana ', number: ' 406-555-0123 ' });
+
+		expect(email.text).toEqual(
+			[
+				'Hi Ada,',
+				'',
+				'Friday Deepstack on Fri, Dec 18, 2026, 6:30 PM MST has been cancelled and will not be played.',
+				"Your registration is void, and there's nothing you need to do.",
+				'',
+				'93 Poker Room, Eureka, MT',
+				'',
+				NO_REPLY
+			].join('\n')
+		);
+	});
+
+	it.each([
+		['the contact name is blank', { name: '  ', number: '406-555-0123' }],
+		['the contact number is blank', { name: 'Dana', number: '' }],
+		['both are blank', { name: '', number: '' }]
+	])('is left out when %s', (_, contact) => {
+		const email = renderEmail(cancelled, SITE_URL, contact);
+
+		expect(email.text).not.toContain('Replies to this address');
+		expect(email.text.endsWith('\n\n93 Poker Room, Eureka, MT')).toBe(true);
+	});
+
+	it('is left out when no contact is given', () => {
+		expect(renderEmail(cancelled, SITE_URL).text).not.toContain('Replies to this address');
 	});
 });

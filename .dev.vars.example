@@ -17,7 +17,10 @@ ACCESS_AUDIENCE=
 RESEND_API_KEY=
 # The other email settings are not secrets. .dev.vars only supplies secrets, so they are read
 # from .env instead (see .env.example), and when deploying, from the environment:
-#   EMAIL_FROM       the "from" address; defaults to Resend's test sender, which delivers only
-#                    to the Resend account owner's own address
+#   EMAIL_FROM       the "from" address; defaults to Resend's test sender,
+#                    "93 Poker Room <onboarding@resend.dev>", which delivers only to the
+#                    Resend account owner's own address. In production it is
+#                    "93 Poker Room <noreply@93pokerroom.com>" (93pokerroom.com verified in Resend)
 #   EMAIL_DAILY_CAP  the most emails sent per UTC day; defaults to 100, Resend's free daily limit
-#   SITE_URL         the site's public base URL, for cancel links and other links in emails
+#   SITE_URL         the site's public base URL, for cancel links and other links in emails,
+#                    https://93pokerroom.com in production

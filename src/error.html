@@ -1,0 +1,108 @@
+<!doctype html>
+<!--
+	SvelteKit's last-resort error page, shown only when rendering the app's own error page
+	fails. Self-contained on purpose: no app.css, fonts, images or JS, just the theme colours.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#0B0909" />
+		<meta name="robots" content="noindex" />
+		<title>Something went wrong · 93 Poker Room</title>
+		<style>
+			html {
+				color-scheme: dark;
+			}
+
+			body {
+				display: flex;
+				flex-direction: column;
+				min-height: 100vh;
+				margin: 0;
+				background: #0b0909;
+				color: #f7efe4;
+				font-family: Barlow, 'Segoe UI', sans-serif;
+				font-size: 17px;
+				line-height: 1.5;
+			}
+
+			header {
+				padding: 20px 32px;
+				border-bottom: 3px solid #e01b22;
+				font-family: Rokkitt, Rockwell, Georgia, serif;
+				font-size: 25px;
+				font-weight: 800;
+			}
+
+			main {
+				flex: 1;
+				box-sizing: border-box;
+				width: 100%;
+				max-width: 1184px;
+				margin: 0 auto;
+				padding: 56px 32px 72px;
+			}
+
+			h1 {
+				margin: 0;
+				color: #fff6ea;
+				font-family: Rokkitt, Rockwell, Georgia, serif;
+				font-size: 48px;
+				font-weight: 800;
+				line-height: 1.05;
+			}
+
+			p {
+				max-width: 620px;
+				margin: 16px 0 28px;
+				color: #d6cabe;
+				font-size: 19px;
+			}
+
+			a {
+				display: inline-flex;
+				align-items: center;
+				min-height: 50px;
+				padding: 0 24px;
+				border-radius: 8px;
+				background: #e01b22;
+				color: #ffffff;
+				font-size: 18px;
+				font-weight: 700;
+				text-decoration: none;
+			}
+
+			a:hover {
+				background: #ff2a2f;
+			}
+
+			a:focus-visible {
+				outline: 3px solid #f7b04a;
+				outline-offset: 2px;
+			}
+
+			@media (max-width: 640px) {
+				header {
+					padding: 16px;
+				}
+
+				main {
+					padding: 36px 16px 48px;
+				}
+
+				h1 {
+					font-size: 38px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>93 Poker Room</header>
+		<main>
+			<h1>Something went wrong</h1>
+			<p>Sorry, we couldn't show this page. Please try again in a moment.</p>
+			<a href="/">Go to the Schedule</a>
+		</main>
+	</body>
+</html>

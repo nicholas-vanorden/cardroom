@@ -119,6 +119,8 @@
 	}
 
 	.content {
+		/* The mockup's 1120px is the content width, inside the padding. */
+		box-sizing: content-box;
 		max-width: var(--content-max);
 		margin: 0 auto;
 		padding: 56px var(--page-pad-x) 72px;

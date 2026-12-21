@@ -93,114 +93,116 @@
 
 {#if tournament.status !== 'cancelled'}
 	<form method="POST" action="?/save" use:enhance={() => ({ update }) => update({ reset: false })}>
-		<table>
-			<thead>
-				<tr>
-					<th scope="col">Played</th>
-					<th scope="col">Player</th>
-					{#if showRebuys}<th scope="col">Rebuys</th>{/if}
-					{#if showAddOn}<th scope="col">Add-on</th>{/if}
-					{#if showDealerAppreciation}<th scope="col">Dealer Appreciation</th>{/if}
-					{#if showDealerAppreciationRebuys}<th scope="col">Rebuys with Dealer Appreciation</th>{/if}
-					<th scope="col">Place</th>
-					<th scope="col">Payout ($)</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each rows as row (row.player.id)}
-					{@const id = row.player.id}
-					{@const name = `${row.player.firstName} ${row.player.lastName}`}
-					<tr class:unplayed={!row.played}>
-						<td>
-							<input type="checkbox" name="played" value={id} bind:checked={row.played} aria-label="{name} played" />
-						</td>
-						<td>
-							{name}
-							{#if !row.registered}<small>walk-in</small>{/if}
-						</td>
-						{#if showRebuys}
-							<td>
-								<input
-									name="rebuys.{id}"
-									inputmode="numeric"
-									size="3"
-									bind:value={row.rebuys}
-									disabled={!row.played}
-									aria-label="{name} Rebuys"
-									aria-invalid={!!entryError(id, 'rebuys')}
-								/>
-								{#if entryError(id, 'rebuys')}<span class="error">{entryError(id, 'rebuys')}</span>{/if}
-							</td>
-						{/if}
-						{#if showAddOn}
-							<td>
-								<input
-									type="checkbox"
-									name="addOn.{id}"
-									bind:checked={row.tookAddOn}
-									disabled={!row.played}
-									aria-label="{name} took the Add-on"
-								/>
-								{#if entryError(id, 'tookAddOn')}<span class="error">{entryError(id, 'tookAddOn')}</span>{/if}
-							</td>
-						{/if}
-						{#if showDealerAppreciation}
-							<td>
-								<input
-									type="checkbox"
-									name="dealerAppreciation.{id}"
-									bind:checked={row.paidDealerAppreciation}
-									disabled={!row.played}
-									aria-label="{name} paid Dealer Appreciation with the Buy-in"
-								/>
-							</td>
-						{/if}
-						{#if showDealerAppreciationRebuys}
-							<td>
-								<input
-									name="dealerAppreciationRebuys.{id}"
-									inputmode="numeric"
-									size="3"
-									bind:value={row.dealerAppreciationRebuys}
-									disabled={!row.played}
-									aria-label="{name} Rebuys with Dealer Appreciation"
-									aria-invalid={!!entryError(id, 'dealerAppreciationRebuys')}
-								/>
-								{#if entryError(id, 'dealerAppreciationRebuys')}<span class="error"
-										>{entryError(id, 'dealerAppreciationRebuys')}</span
-									>{/if}
-							</td>
-						{/if}
-						<td>
-							<input
-								name="place.{id}"
-								inputmode="numeric"
-								size="3"
-								bind:value={row.place}
-								disabled={!row.played}
-								aria-label="{name} place"
-								aria-invalid={!!entryError(id, 'place')}
-							/>
-							{#if entryError(id, 'place')}<span class="error">{entryError(id, 'place')}</span>{/if}
-						</td>
-						<td>
-							<input
-								name="payout.{id}"
-								inputmode="decimal"
-								size="8"
-								bind:value={row.payout}
-								disabled={!row.played}
-								aria-label="{name} Payout"
-								aria-invalid={!!entryError(id, 'payout')}
-							/>
-							{#if entryError(id, 'payout')}<span class="error">{entryError(id, 'payout')}</span>{/if}
-						</td>
+		<div class="scroll-x">
+			<table class="sheet">
+				<thead>
+					<tr>
+						<th scope="col">Played</th>
+						<th scope="col">Player</th>
+						{#if showRebuys}<th scope="col">Rebuys</th>{/if}
+						{#if showAddOn}<th scope="col">Add-on</th>{/if}
+						{#if showDealerAppreciation}<th scope="col">Dealer Appreciation</th>{/if}
+						{#if showDealerAppreciationRebuys}<th scope="col">Rebuys with Dealer Appreciation</th>{/if}
+						<th scope="col">Place</th>
+						<th scope="col">Payout ($)</th>
 					</tr>
-				{:else}
-					<tr><td colspan={columnCount}>No confirmed Registrations. Add the Players who played below.</td></tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each rows as row (row.player.id)}
+						{@const id = row.player.id}
+						{@const name = `${row.player.firstName} ${row.player.lastName}`}
+						<tr class:unplayed={!row.played}>
+							<td>
+								<input type="checkbox" name="played" value={id} bind:checked={row.played} aria-label="{name} played" />
+							</td>
+							<td>
+								{name}
+								{#if !row.registered}<small>walk-in</small>{/if}
+							</td>
+							{#if showRebuys}
+								<td>
+									<input
+										name="rebuys.{id}"
+										inputmode="numeric"
+										size="3"
+										bind:value={row.rebuys}
+										disabled={!row.played}
+										aria-label="{name} Rebuys"
+										aria-invalid={!!entryError(id, 'rebuys')}
+									/>
+									{#if entryError(id, 'rebuys')}<span class="field-error">{entryError(id, 'rebuys')}</span>{/if}
+								</td>
+							{/if}
+							{#if showAddOn}
+								<td>
+									<input
+										type="checkbox"
+										name="addOn.{id}"
+										bind:checked={row.tookAddOn}
+										disabled={!row.played}
+										aria-label="{name} took the Add-on"
+									/>
+									{#if entryError(id, 'tookAddOn')}<span class="field-error">{entryError(id, 'tookAddOn')}</span>{/if}
+								</td>
+							{/if}
+							{#if showDealerAppreciation}
+								<td>
+									<input
+										type="checkbox"
+										name="dealerAppreciation.{id}"
+										bind:checked={row.paidDealerAppreciation}
+										disabled={!row.played}
+										aria-label="{name} paid Dealer Appreciation with the Buy-in"
+									/>
+								</td>
+							{/if}
+							{#if showDealerAppreciationRebuys}
+								<td>
+									<input
+										name="dealerAppreciationRebuys.{id}"
+										inputmode="numeric"
+										size="3"
+										bind:value={row.dealerAppreciationRebuys}
+										disabled={!row.played}
+										aria-label="{name} Rebuys with Dealer Appreciation"
+										aria-invalid={!!entryError(id, 'dealerAppreciationRebuys')}
+									/>
+									{#if entryError(id, 'dealerAppreciationRebuys')}<span class="field-error"
+											>{entryError(id, 'dealerAppreciationRebuys')}</span
+										>{/if}
+								</td>
+							{/if}
+							<td>
+								<input
+									name="place.{id}"
+									inputmode="numeric"
+									size="3"
+									bind:value={row.place}
+									disabled={!row.played}
+									aria-label="{name} place"
+									aria-invalid={!!entryError(id, 'place')}
+								/>
+								{#if entryError(id, 'place')}<span class="field-error">{entryError(id, 'place')}</span>{/if}
+							</td>
+							<td>
+								<input
+									name="payout.{id}"
+									inputmode="decimal"
+									size="8"
+									bind:value={row.payout}
+									disabled={!row.played}
+									aria-label="{name} Payout"
+									aria-invalid={!!entryError(id, 'payout')}
+								/>
+								{#if entryError(id, 'payout')}<span class="field-error">{entryError(id, 'payout')}</span>{/if}
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan={columnCount}>No confirmed Registrations. Add the Players who played below.</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 		<p class="hint">
 			Give a place and Payout only to Entries that cashed. Equal places are fine for ties and Chops.
 		</p>
@@ -217,26 +219,28 @@
 	{@const t = data.result.totals}
 	<section>
 		<h2>Totals <small>(Admins only)</small></h2>
-		<table class="totals">
-			<tbody>
-				<tr><th scope="row">Entries</th><td>{t.entries}</td><td>{formatDollars(t.entriesCents)}</td></tr>
-				{#if showRebuys}
-					<tr><th scope="row">Rebuys</th><td>{t.rebuys}</td><td>{formatDollars(t.rebuysCents)}</td></tr>
-				{/if}
-				<tr><th scope="row">Buy-ins (Entries + Rebuys)</th><td>{t.buyIns}</td><td>{formatDollars(t.buyInsCents)}</td></tr>
-				{#if showAddOn}
-					<tr><th scope="row">Add-ons</th><td>{t.addOns}</td><td>{formatDollars(t.addOnsCents)}</td></tr>
-				{/if}
-				<tr><th scope="row">Prize Pool</th><td></td><td>{formatDollars(t.prizePoolCents)}</td></tr>
-				{#if showDealerAppreciation}
-					<tr class="dealers">
-						<th scope="row">Dealer Appreciation (to the dealers)</th>
-						<td>{t.dealerAppreciations}</td>
-						<td>{formatDollars(t.dealerAppreciationsCents)}</td>
-					</tr>
-				{/if}
-			</tbody>
-		</table>
+		<div class="scroll-x">
+			<table class="totals">
+				<tbody>
+					<tr><th scope="row">Entries</th><td class="number">{t.entries}</td><td class="number">{formatDollars(t.entriesCents)}</td></tr>
+					{#if showRebuys}
+						<tr><th scope="row">Rebuys</th><td class="number">{t.rebuys}</td><td class="number">{formatDollars(t.rebuysCents)}</td></tr>
+					{/if}
+					<tr><th scope="row">Buy-ins (Entries + Rebuys)</th><td class="number">{t.buyIns}</td><td class="number">{formatDollars(t.buyInsCents)}</td></tr>
+					{#if showAddOn}
+						<tr><th scope="row">Add-ons</th><td class="number">{t.addOns}</td><td class="number">{formatDollars(t.addOnsCents)}</td></tr>
+					{/if}
+					<tr><th scope="row">Prize Pool</th><td class="number"></td><td class="number">{formatDollars(t.prizePoolCents)}</td></tr>
+					{#if showDealerAppreciation}
+						<tr class="dealers">
+							<th scope="row">Dealer Appreciation (to the dealers)</th>
+							<td class="number">{t.dealerAppreciations}</td>
+							<td class="number">{formatDollars(t.dealerAppreciationsCents)}</td>
+						</tr>
+					{/if}
+				</tbody>
+			</table>
+		</div>
 	</section>
 
 	<section>
@@ -257,6 +261,7 @@
 	<form
 		method="POST"
 		action="?/remove"
+		class="remove"
 		use:enhance={({ cancel }) => {
 			if (!confirm('Remove these Results? Every Entry will be deleted.')) cancel();
 		}}
@@ -266,71 +271,107 @@
 {/if}
 
 <style>
-	table {
-		border-collapse: collapse;
-		margin-bottom: 0.5rem;
+	/* The results sheet is a working grid: tighter than the global tables. */
+	.sheet {
+		width: auto;
+		min-width: 100%;
+		font-size: 17px;
 	}
-	th,
-	td {
-		padding: 0.25rem 0.5rem;
-		text-align: left;
+
+	.sheet th,
+	.sheet td {
+		padding: 10px 12px;
 		vertical-align: top;
 	}
-	thead th {
-		border-bottom: 1px solid #d4d4d8;
+
+	.sheet thead th {
+		font-size: 15px;
+		vertical-align: bottom;
 	}
+
+	.sheet td:nth-child(2) {
+		min-width: 9rem;
+	}
+
+	/* Line text up with the 48px-tall inputs in the same row. */
+	.sheet td {
+		line-height: 48px;
+	}
+
+	.sheet td :is(.field-error, small) {
+		line-height: 1.3;
+	}
+
+	.sheet input[type='checkbox'] {
+		vertical-align: middle;
+	}
+
+	.sheet input:not([type='checkbox']) {
+		width: 5.5em;
+		line-height: normal;
+	}
+
+	.sheet input[name^='payout'] {
+		width: 7.5em;
+	}
+
 	tr.unplayed td:not(:first-child) {
-		color: #71717a;
+		color: var(--color-text-label);
 	}
+
 	td small {
-		margin-left: 0.25rem;
-		color: #52525b;
-	}
-	input {
-		font: inherit;
-	}
-	.error {
 		display: block;
-		color: #991b1b;
-		font-size: 0.85rem;
+		color: var(--color-text-label);
+		font-size: 14px;
 	}
-	.message {
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
+
+	.field-error {
+		display: block;
+		max-width: 12rem;
+		margin-top: 4px;
 	}
-	.message.success {
-		background: #dcfce7;
-	}
-	.message.error {
-		background: #fee2e2;
-	}
+
 	.hint {
-		color: #52525b;
+		margin: 12px 0 16px;
+		font-size: 15px;
 	}
-	button {
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
-	}
-	button.danger {
-		background: #991b1b;
-	}
+
 	.walk-ins,
 	section {
-		margin-top: 2rem;
+		max-width: 48rem;
+		margin-top: 40px;
 	}
-	.totals td {
-		text-align: right;
+
+	h2 small {
+		color: var(--color-text-label);
+		font-family: var(--font-body);
+		font-size: 16px;
+		font-weight: 500;
 	}
+
 	.totals tr.dealers > * {
-		border-top: 1px solid #d4d4d8;
+		border-top: 2px solid var(--color-border);
 	}
+
 	.cashed {
-		list-style: none;
+		margin: 0;
 		padding: 0;
+		list-style: none;
+	}
+
+	.cashed li {
+		padding: 8px 0;
+		border-bottom: 1px solid var(--color-divider);
+	}
+
+	.remove {
+		margin-top: 32px;
+	}
+
+	@media (max-width: 640px) {
+		.sheet th,
+		.sheet td {
+			padding: 8px 6px;
+		}
 	}
 </style>

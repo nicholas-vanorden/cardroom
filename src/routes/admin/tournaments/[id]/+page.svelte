@@ -37,12 +37,12 @@
 {/if}
 
 {#if tournament.status === 'draft'}
-	<form method="POST" action="?/publish" class="publish">
+	<form method="POST" action="?/publish" class="publish card">
 		<p>This is a Draft, so the public can't see it yet.</p>
 		<button type="submit">Publish</button>
 	</form>
 {:else if tournament.status === 'cancelled'}
-	<p class="message cancelled">
+	<p class="message error">
 		This Tournament is cancelled. It won't be played, so it can't have Results, and public Results and
 		the Leaderboard leave it out.
 	</p>
@@ -75,9 +75,9 @@
 
 <h2>Actions</h2>
 
-<form method="POST" action="?/copy" class="action">
+<form method="POST" action="?/copy" class="action card">
 	<p>Copy this Tournament into a new Draft. Every detail is copied, and online registration closes as long before the new start as it does here.</p>
-	<label>
+	<label class="field">
 		New start (Mountain time)
 		<input
 			type="datetime-local"
@@ -88,14 +88,14 @@
 		/>
 		{#if form?.copyError}<span class="field-error">{form.copyError}</span>{/if}
 	</label>
-	<button type="submit">Copy</button>
+	<button type="submit" class="cream-outline">Copy</button>
 </form>
 
 {#if tournament.status === 'published'}
 	<form
 		method="POST"
 		action="?/cancel"
-		class="action"
+		class="action card"
 		onsubmit={confirmFirst(
 			`Cancel ${tournament.name}? This can't be undone. Online registration closes, and its ${registered} confirmed and waitlisted ${registered === 1 ? 'Registration is' : 'Registrations are'} void.`
 		)}
@@ -111,7 +111,7 @@
 	<form
 		method="POST"
 		action="?/delete"
-		class="action"
+		class="action card"
 		onsubmit={confirmFirst(`Delete the Draft ${tournament.name}? This can't be undone.`)}
 	>
 		<p>Delete this Draft. Nobody has seen it, so nobody is told.</p>
@@ -122,88 +122,43 @@
 <style>
 	h1 {
 		display: flex;
-		align-items: center;
-		gap: 0.75rem;
 		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 14px;
 	}
-	.message {
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
+
+	.publish {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 20px;
+		margin-bottom: 24px;
+		padding: 18px 22px;
 	}
-	.success {
-		background: #dcfce7;
-	}
-	.error {
-		background: #fee2e2;
-		color: #991b1b;
-	}
-	.cancelled {
-		background: #fee2e2;
-		color: #991b1b;
-	}
-	.action {
-		display: grid;
-		gap: 0.5rem;
-		justify-items: start;
-		margin-bottom: 1rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid #d4d4d8;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
-	}
+
+	.publish p,
 	.action p {
 		margin: 0;
 	}
-	.action label {
+
+	.action {
 		display: grid;
-		gap: 0.25rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+		justify-items: start;
+		margin-bottom: 16px;
+		padding: 20px 22px;
 	}
-	.action input {
-		font: inherit;
-		padding: 0.4rem 0.5rem;
-		border: 1px solid #a1a1aa;
-		border-radius: 0.375rem;
+
+	.field {
+		display: grid;
+		gap: 6px;
+		font-size: 16px;
+		font-weight: 600;
 	}
-	.action [aria-invalid='true'] {
-		border-color: #b91c1c;
-	}
-	.field-error {
-		font-size: 0.875rem;
-		color: #b91c1c;
-	}
-	.action button {
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
-	}
-	.action button.danger {
-		background: #b91c1c;
-	}
-	.publish {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-bottom: 1.5rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid #d4d4d8;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
-	}
-	.publish p {
-		margin: 0;
-	}
-	.publish button {
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
+
+	.field input {
+		font-weight: 400;
 	}
 </style>

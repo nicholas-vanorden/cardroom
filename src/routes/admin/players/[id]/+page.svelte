@@ -30,14 +30,14 @@
 <h1>{fullName(data.player)}</h1>
 
 {#snippet error(field: keyof PlayerFields)}
-	{#if errors[field]}<span class="error">{errors[field]}</span>{/if}
+	{#if errors[field]}<span class="field-error">{errors[field]}</span>{/if}
 {/snippet}
 
-<form method="POST" action="?/save" class="player-form" novalidate>
+<form method="POST" action="?/save" class="player-form card" novalidate>
 	{#if form?.saved}
-		<p class="saved" role="status">Saved.</p>
+		<p class="message success" role="status">Saved.</p>
 	{:else if Object.keys(errors).length > 0}
-		<p class="summary" role="alert">Please fix the highlighted fields.</p>
+		<p class="message error" role="alert">Please fix the highlighted fields.</p>
 	{/if}
 	<label>
 		First name
@@ -61,7 +61,7 @@
 	<button type="submit">Save changes</button>
 </form>
 
-<section class="merge">
+<section class="merge card">
 	<h2>Merge into another Player</h2>
 	<p>
 		If {fullName(data.player)} is a duplicate, find the Player to keep. This Player's Registrations, Entries and
@@ -69,20 +69,20 @@
 		email and phone, taking this Player's email or phone only if they have none.
 	</p>
 	{#if form?.mergeError}
-		<p class="error" role="alert">{form.mergeError}</p>
+		<p class="message error" role="alert">{form.mergeError}</p>
 	{/if}
 	<form method="GET" class="find">
 		<label>
 			Find the Player to keep
 			<input type="search" name="find" value={data.find} placeholder="Name or email" autocomplete="off" />
 		</label>
-		<button type="submit">Search</button>
+		<button type="submit" class="cream-outline">Search</button>
 	</form>
 	{#if data.find.trim() !== ''}
 		{#if data.candidates.length === 0}
 			<p>No other Players found.</p>
 		{:else}
-			<ul>
+			<ul class="candidates">
 				{#each data.candidates as survivor (survivor.id)}
 					<li>
 						<span>
@@ -91,7 +91,7 @@
 						</span>
 						<form method="POST" action="?/merge" onsubmit={confirmMerge(survivor)}>
 							<input type="hidden" name="survivorId" value={survivor.id} />
-							<button type="submit" class="danger">Merge into {fullName(survivor)}</button>
+							<button type="submit" class="compact danger">Merge into {fullName(survivor)}</button>
 						</form>
 					</li>
 				{/each}
@@ -103,81 +103,99 @@
 <style>
 	.player-form {
 		display: grid;
-		gap: 1rem;
-		max-width: 36rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+		max-width: 40rem;
 	}
+
+	.player-form .message {
+		margin: 0;
+		background: var(--color-bg);
+	}
+
 	label {
-		display: grid;
-		gap: 0.25rem;
+		display: block;
+		font-size: 16px;
+		font-weight: 600;
 	}
+
 	input {
-		font: inherit;
-		padding: 0.4rem 0.5rem;
-		border: 1px solid #a1a1aa;
-		border-radius: 0.375rem;
+		display: block;
+		width: 100%;
+		margin-top: 6px;
+		font-weight: 400;
 	}
-	[aria-invalid='true'] {
-		border-color: #b91c1c;
+
+	label .field-error {
+		display: block;
+		margin-top: 4px;
 	}
-	.error {
-		font-size: 0.875rem;
-		color: #b91c1c;
+
+	label small {
+		margin-left: 0.3em;
+		color: var(--color-text-label);
+		font-size: 15px;
+		font-weight: 400;
 	}
-	.summary {
-		margin: 0;
-		color: #b91c1c;
-		font-weight: 600;
-	}
-	.saved {
-		margin: 0;
-		color: #14532d;
-		font-weight: 600;
-	}
+
 	button {
 		justify-self: start;
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
 	}
-	button.danger {
-		background: #b91c1c;
-	}
+
 	.merge {
-		max-width: 36rem;
-		margin-top: 2rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid #fecaca;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
+		max-width: 40rem;
+		margin-top: 32px;
+		border-color: var(--color-felt-border);
 	}
-	.merge h2 {
-		margin-top: 0;
+
+	.merge .message {
+		background: var(--color-bg);
 	}
+
 	.find {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: end;
-		gap: 0.5rem;
-		margin-bottom: 1rem;
+		gap: 12px;
+		margin-bottom: 16px;
 	}
-	ul {
-		list-style: none;
+
+	.find label {
+		flex: 1 1 16rem;
+	}
+
+	.candidates {
 		margin: 0;
 		padding: 0;
+		list-style: none;
 	}
-	li {
+
+	.candidates li {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.5rem 0;
-		border-bottom: 1px solid #e4e4e7;
+		gap: 8px 16px;
+		padding: 12px 0;
+		border-bottom: 1px solid var(--color-divider);
 	}
-	li small {
+
+	.candidates li:last-child {
+		border-bottom: 0;
+	}
+
+	.candidates span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.candidates a {
+		font-weight: 600;
+	}
+
+	.candidates small {
 		display: block;
-		color: #52525b;
+		color: var(--color-text-label);
+		font-size: 15px;
 	}
 </style>

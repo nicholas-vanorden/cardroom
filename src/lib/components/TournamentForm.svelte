@@ -13,12 +13,12 @@
 </script>
 
 {#snippet error(field: keyof TournamentFields)}
-	{#if errors[field]}<span class="error" id="{field}-error">{errors[field]}</span>{/if}
+	{#if errors[field]}<span class="field-error" id="{field}-error">{errors[field]}</span>{/if}
 {/snippet}
 
 <form method="POST" class="tournament-form" novalidate>
 	{#if Object.keys(errors).length > 0}
-		<p class="summary" role="alert">Please fix the highlighted fields.</p>
+		<p class="message error summary" role="alert">Please fix the highlighted fields.</p>
 	{/if}
 
 	<label>
@@ -206,60 +206,66 @@
 <style>
 	.tournament-form {
 		display: grid;
-		gap: 1rem;
-		max-width: 36rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 20px;
+		max-width: 40rem;
 	}
+
 	fieldset {
 		display: grid;
-		gap: 0.75rem;
-		border: 1px solid #d4d4d8;
-		border-radius: 0.5rem;
-		padding: 0.75rem 1rem 1rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+		min-width: 0;
+		margin: 0;
+		padding: 14px 22px 22px;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
 	}
+
 	legend {
-		font-weight: 600;
-		padding: 0 0.25rem;
+		padding: 0 6px;
+		color: var(--color-heading);
+		font-family: var(--font-display);
+		font-size: 20px;
+		font-weight: 700;
 	}
+
 	label {
 		display: grid;
-		gap: 0.25rem;
+		gap: 6px;
+		font-size: 16px;
+		font-weight: 600;
 	}
+
 	label.checkbox {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 10px;
+		min-height: var(--touch-link);
+		font-weight: 500;
 	}
-	input:not([type='checkbox']),
+
+	input,
 	textarea {
-		font: inherit;
-		padding: 0.4rem 0.5rem;
-		border: 1px solid #a1a1aa;
-		border-radius: 0.375rem;
+		font-weight: 400;
 	}
-	[aria-invalid='true'] {
-		border-color: #b91c1c;
-	}
+
 	.hint {
-		font-size: 0.875rem;
-		color: #52525b;
+		font-size: 15px;
 	}
-	.error {
-		font-size: 0.875rem;
-		color: #b91c1c;
-	}
+
 	.summary {
 		margin: 0;
-		color: #b91c1c;
-		font-weight: 600;
 	}
+
 	button {
 		justify-self: start;
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
+	}
+
+	@media (max-width: 640px) {
+		fieldset {
+			padding: 12px 16px 18px;
+		}
 	}
 </style>

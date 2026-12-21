@@ -106,12 +106,12 @@
 			/>
 		</label>
 		{#if searchFailed}
-			<p class="error" role="alert">The search didn't work. Try again.</p>
+			<p class="field-error" role="alert">The search didn't work. Try again.</p>
 		{:else if query.trim() !== '' && found.length === 0}
 			<p class="hint">No Players found.{#if allowNew} Add them below as a new Player.{/if}</p>
 		{/if}
 		{#if found.length > 0}
-			<ul>
+			<ul class="found" aria-label="Players found">
 				{#each found as player (player.id)}
 					<li>
 						<span>
@@ -119,9 +119,9 @@
 							{#if player.email}<small>{player.email}</small>{/if}
 						</span>
 						{#if exclude.includes(player.id)}
-							<small>Already on the list</small>
+							<small class="already">Already on the list</small>
 						{:else}
-							<button type="button" onclick={() => pick(player)}>Add</button>
+							<button type="button" class="compact" onclick={() => pick(player)}>Add</button>
 						{/if}
 					</li>
 				{/each}
@@ -139,7 +139,7 @@
 					onkeydown={onEnter(addNew)}
 					aria-invalid={!!errors.firstName}
 				/>
-				{#if errors.firstName}<span class="error">{errors.firstName}</span>{/if}
+				{#if errors.firstName}<span class="field-error">{errors.firstName}</span>{/if}
 			</label>
 			<label>
 				Last name
@@ -148,7 +148,7 @@
 					onkeydown={onEnter(addNew)}
 					aria-invalid={!!errors.lastName}
 				/>
-				{#if errors.lastName}<span class="error">{errors.lastName}</span>{/if}
+				{#if errors.lastName}<span class="field-error">{errors.lastName}</span>{/if}
 			</label>
 			<label>
 				Email <small>(optional)</small>
@@ -158,10 +158,10 @@
 					onkeydown={onEnter(addNew)}
 					aria-invalid={!!errors.email}
 				/>
-				{#if errors.email}<span class="error">{errors.email}</span>{/if}
+				{#if errors.email}<span class="field-error">{errors.email}</span>{/if}
 			</label>
-			<button type="button" onclick={addNew} disabled={adding}>Add new Player</button>
-			{#if addFailed}<p class="error" role="alert">The Player couldn't be added. Try again.</p>{/if}
+			<button type="button" class="cream-outline" onclick={addNew} disabled={adding}>Add new Player</button>
+			{#if addFailed}<p class="field-error" role="alert">The Player couldn't be added. Try again.</p>{/if}
 		</fieldset>
 	{/if}
 </div>
@@ -169,48 +169,111 @@
 <style>
 	.player-picker {
 		display: grid;
-		gap: 1rem;
-		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+		gap: 20px;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 		align-items: start;
 	}
-	label {
+
+	.existing {
 		display: grid;
-		gap: 0.25rem;
-		margin-bottom: 0.5rem;
+		gap: 10px;
+		min-width: 0;
 	}
+
+	label {
+		display: block;
+		font-size: 16px;
+		font-weight: 600;
+	}
+
 	input {
-		font: inherit;
-		padding: 0.375rem 0.5rem;
+		display: block;
+		width: 100%;
+		margin-top: 6px;
+		font-weight: 400;
 	}
-	ul {
-		list-style: none;
+
+	label .field-error {
+		display: block;
+		margin-top: 4px;
+	}
+
+	.existing p {
 		margin: 0;
-		padding: 0;
 	}
-	li {
+
+	/* The search results: a dark list under the search field. */
+	.found {
+		margin: 0;
+		padding: 4px 0;
+		list-style: none;
+		border: 1px solid var(--color-input-border);
+		border-radius: var(--radius-sm);
+		background: var(--color-surface);
+	}
+
+	.found li {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 0.5rem;
-		padding: 0.25rem 0;
-		border-bottom: 1px solid #e4e4e7;
+		gap: 12px;
+		padding: 8px 12px;
+		border-bottom: 1px solid var(--color-divider);
 	}
-	li small {
+
+	.found li:last-child {
+		border-bottom: 0;
+	}
+
+	/* Show which row the keyboard is on. */
+	.found li:hover,
+	.found li:focus-within {
+		background: var(--color-bg);
+	}
+
+	.found li span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	small {
 		display: block;
-		color: #52525b;
+		color: var(--color-text-label);
+		font-size: 15px;
+		font-weight: 400;
 	}
+
+	.already {
+		flex: none;
+	}
+
 	fieldset {
-		border: 1px solid #d4d4d8;
-		border-radius: 0.5rem;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+		min-width: 0;
+		margin: 0;
+		padding: 12px 18px 18px;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
 	}
-	button {
-		font: inherit;
-		cursor: pointer;
+
+	legend {
+		padding: 0 6px;
+		color: var(--color-heading);
+		font-weight: 600;
 	}
-	.hint {
-		color: #52525b;
+
+	label small {
+		display: inline;
+		margin-left: 0.3em;
 	}
-	.error {
-		color: #991b1b;
+
+	fieldset button {
+		justify-self: start;
+	}
+
+	fieldset p {
+		margin: 0;
 	}
 </style>

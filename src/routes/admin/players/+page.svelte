@@ -16,63 +16,56 @@
 		Find a Player
 		<input type="search" name="q" value={data.query} placeholder="Name or email" autocomplete="off" />
 	</label>
-	<button type="submit">Search</button>
+	<button type="submit" class="cream-outline">Search</button>
 </form>
 
 {#if data.players.length === 0}
 	<p>{data.query.trim() === '' ? 'No Players yet.' : 'No Players found.'}</p>
 {:else}
-	<table>
-		<thead>
-			<tr><th>Name</th><th>Email</th><th>Phone</th></tr>
-		</thead>
-		<tbody>
-			{#each data.players as player (player.id)}
-				<tr>
-					<td><a href="/admin/players/{player.id}">{player.firstName} {player.lastName}</a></td>
-					<td>{player.email ?? ''}</td>
-					<td>{player.phone ?? ''}</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
+	<div class="scroll-x">
+		<table>
+			<thead>
+				<tr><th>Name</th><th>Email</th><th>Phone</th></tr>
+			</thead>
+			<tbody>
+				{#each data.players as player (player.id)}
+					<tr>
+						<td><a href="/admin/players/{player.id}">{player.firstName} {player.lastName}</a></td>
+						<td>{player.email ?? ''}</td>
+						<td>{player.phone ?? ''}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 {/if}
 
 <style>
 	.search {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: end;
-		gap: 0.5rem;
-		margin-bottom: 1rem;
+		gap: 12px;
+		margin-bottom: 24px;
 	}
+
 	.search label {
 		display: grid;
-		gap: 0.25rem;
+		flex: 0 1 22rem;
+		gap: 6px;
+		font-size: 16px;
+		font-weight: 600;
 	}
-	input {
-		font: inherit;
-		padding: 0.4rem 0.5rem;
-		border: 1px solid #a1a1aa;
-		border-radius: 0.375rem;
+
+	.search input {
+		font-weight: 400;
 	}
-	button {
-		font: inherit;
-		padding: 0.4rem 1rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
+
+	td a {
+		font-weight: 600;
 	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		background: var(--color-surface);
-	}
-	th,
+
 	td {
-		padding: 0.5rem 0.75rem;
-		border-bottom: 1px solid #e4e4e7;
-		text-align: left;
+		white-space: nowrap;
 	}
 </style>

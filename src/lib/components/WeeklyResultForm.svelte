@@ -57,7 +57,7 @@
 </script>
 
 {#snippet error(field: keyof WeeklyResultErrors)}
-	{#if errors[field]}<span class="error">{errors[field]}</span>{/if}
+	{#if errors[field]}<span class="field-error">{errors[field]}</span>{/if}
 {/snippet}
 
 <form
@@ -70,7 +70,7 @@
 			update({ reset: false })}
 >
 	{#if Object.keys(errors).length > 0}
-		<p class="summary" role="alert">Please fix the highlighted fields.</p>
+		<p class="message error" role="alert">Please fix the highlighted fields.</p>
 	{/if}
 
 	<div class="when">
@@ -99,42 +99,44 @@
 
 	<h2>Players</h2>
 	{@render error('players')}
-	<table>
-		<thead>
-			<tr><th scope="col">Player</th><th scope="col">Place</th><th></th></tr>
-		</thead>
-		<tbody>
-			{#each rows as row (row.player.id)}
-				{@const id = row.player.id}
-				{@const name = `${row.player.firstName} ${row.player.lastName}`}
-				<tr>
-					<td>
-						{name}
-						<input type="hidden" name="player" value={id} />
-					</td>
-					<td>
-						<input
-							name="place.{id}"
-							inputmode="numeric"
-							size="3"
-							placeholder="None"
-							bind:value={row.place}
-							aria-label="{name} place"
-							aria-invalid={!!placeErrors[id]}
-						/>
-						{#if placeErrors[id]}<span class="error">{placeErrors[id]}</span>{/if}
-					</td>
-					<td>
-						<button type="button" class="link" onclick={() => removePlayer(id)} aria-label="Remove {name}">
-							Remove
-						</button>
-					</td>
-				</tr>
-			{:else}
-				<tr><td colspan="3">No Players yet. Add everyone who played below.</td></tr>
-			{/each}
-		</tbody>
-	</table>
+	<div class="scroll-x">
+		<table>
+			<thead>
+				<tr><th scope="col">Player</th><th scope="col">Place</th><th></th></tr>
+			</thead>
+			<tbody>
+				{#each rows as row (row.player.id)}
+					{@const id = row.player.id}
+					{@const name = `${row.player.firstName} ${row.player.lastName}`}
+					<tr>
+						<td>
+							{name}
+							<input type="hidden" name="player" value={id} />
+						</td>
+						<td>
+							<input
+								name="place.{id}"
+								inputmode="numeric"
+								size="3"
+								placeholder="None"
+								bind:value={row.place}
+								aria-label="{name} place"
+								aria-invalid={!!placeErrors[id]}
+							/>
+							{#if placeErrors[id]}<span class="field-error">{placeErrors[id]}</span>{/if}
+						</td>
+						<td>
+							<button type="button" class="compact danger" onclick={() => removePlayer(id)} aria-label="Remove {name}">
+								Remove
+							</button>
+						</td>
+					</tr>
+				{:else}
+					<tr><td colspan="3">No Players yet. Add everyone who played below.</td></tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
 	<p class="hint">
 		Give a place only to Players who cashed; leave it blank for None. Equal places are fine for
 		Chops.
@@ -149,62 +151,59 @@
 </section>
 
 <style>
+	.weekly-result-form {
+		max-width: 40rem;
+	}
+
 	.when {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 1rem;
+		gap: 16px 20px;
 	}
+
+	.when label {
+		flex: 1 1 14rem;
+	}
+
 	label {
 		display: grid;
-		gap: 0.25rem;
+		gap: 6px;
+		font-size: 16px;
+		font-weight: 600;
 	}
-	input,
-	select {
-		font: inherit;
-		padding: 0.375rem 0.5rem;
+
+	select,
+	input {
+		font-weight: 400;
 	}
-	table {
-		border-collapse: collapse;
-		margin-bottom: 0.5rem;
+
+	h2 {
+		margin-top: 32px;
 	}
-	th,
-	td {
-		padding: 0.25rem 0.5rem;
-		text-align: left;
-		vertical-align: top;
-	}
-	thead th {
-		border-bottom: 1px solid #d4d4d8;
-	}
-	.error {
+
+	.field-error {
 		display: block;
-		color: #991b1b;
-		font-size: 0.85rem;
+		margin-top: 4px;
 	}
-	.summary {
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
-		background: #fee2e2;
+
+	table {
+		margin: 8px 0 0;
 	}
+
+	td {
+		vertical-align: middle;
+	}
+
+	td:last-child {
+		text-align: right;
+	}
+
 	.hint {
-		color: #52525b;
+		font-size: 15px;
 	}
-	button {
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
-	}
-	button.link {
-		padding: 0;
-		background: none;
-		color: #991b1b;
-		text-decoration: underline;
-	}
+
 	.add-players {
-		margin-top: 2rem;
+		max-width: 40rem;
+		margin-top: 40px;
 	}
 </style>

@@ -26,64 +26,56 @@
 />
 
 {#if data.weekly.retired}
-	<form method="POST" action="?/restore" class="restore">
+	<form method="POST" action="?/restore" class="side-action card">
 		{#if form?.restoreError}
-			<p class="error" role="alert">{form.restoreError}</p>
+			<p class="field-error" role="alert">{form.restoreError}</p>
 		{:else}
 			<p>Retired: it's off the public page and takes no new Weekly Results. Its past Points still count.</p>
 		{/if}
-		<button type="submit">Restore</button>
+		<button type="submit" class="cream-outline">Restore</button>
 	</form>
 {:else}
-	<form method="POST" action="?/remove" class="remove" onsubmit={confirmRemove}>
+	<form method="POST" action="?/remove" class="side-action card" onsubmit={confirmRemove}>
 		<p>
 			Removing takes it off the public page. If it has Weekly Results it's retired, so its Points
 			still count; otherwise it's deleted.
 		</p>
-		<button type="submit">Remove</button>
+		<button type="submit" class="danger">Remove</button>
 	</form>
 {/if}
 
 <style>
-	.retired {
-		font-size: 0.875rem;
-		font-weight: normal;
-		color: #71717a;
-	}
-	.remove,
-	.restore {
+	h1 {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 14px;
+	}
+
+	.retired {
+		padding: 3px 12px;
+		border: 1px solid var(--color-text-label);
+		border-radius: 999px;
+		color: var(--color-text-label);
+		font-family: var(--font-body);
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 1.4;
+	}
+
+	.side-action {
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
-		max-width: 36rem;
-		margin-top: 2rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid #fecaca;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
+		gap: 12px 20px;
+		max-width: 40rem;
+		margin-top: 32px;
+		padding: 18px 22px;
 	}
-	.restore {
-		border-color: #bbf7d0;
-	}
-	.remove p,
-	.restore p {
+
+	.side-action p {
+		flex: 1 1 18rem;
 		margin: 0;
-	}
-	.restore .error {
-		color: #991b1b;
-	}
-	.remove button,
-	.restore button {
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #b91c1c;
-		color: white;
-		cursor: pointer;
-	}
-	.restore button {
-		background: #14532d;
 	}
 </style>

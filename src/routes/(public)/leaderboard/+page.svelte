@@ -68,7 +68,7 @@
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		background: white;
+		background: var(--color-surface);
 	}
 	th,
 	td {

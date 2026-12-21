@@ -107,7 +107,7 @@
 		padding: 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.name {
 		font-weight: 600;
@@ -133,7 +133,7 @@
 	.leaderboard {
 		width: 100%;
 		border-collapse: collapse;
-		background: white;
+		background: var(--color-surface);
 	}
 	.leaderboard th,
 	.leaderboard td {

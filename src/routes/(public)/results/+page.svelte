@@ -40,7 +40,7 @@
 		padding: 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 		color: inherit;
 		text-decoration: none;
 	}

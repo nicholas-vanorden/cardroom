@@ -14,12 +14,12 @@
 </script>
 
 {#snippet error(field: keyof WeeklyTournamentFields)}
-	{#if errors[field]}<span class="error" id="{field}-error">{errors[field]}</span>{/if}
+	{#if errors[field]}<span class="field-error" id="{field}-error">{errors[field]}</span>{/if}
 {/snippet}
 
 <form method="POST" action="?/save" class="weekly-form" novalidate>
 	{#if Object.keys(errors).length > 0}
-		<p class="summary" role="alert">Please fix the highlighted fields.</p>
+		<p class="message error summary" role="alert">Please fix the highlighted fields.</p>
 	{/if}
 
 	<label>
@@ -63,45 +63,44 @@
 <style>
 	.weekly-form {
 		display: grid;
-		gap: 1rem;
-		max-width: 36rem;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 20px;
+		max-width: 40rem;
+		padding: 22px;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
 	}
+
 	label {
 		display: grid;
-		gap: 0.25rem;
+		gap: 6px;
+		font-size: 16px;
+		font-weight: 600;
 	}
+
 	input,
 	select,
 	textarea {
-		font: inherit;
-		padding: 0.4rem 0.5rem;
-		border: 1px solid #a1a1aa;
-		border-radius: 0.375rem;
+		font-weight: 400;
 	}
-	[aria-invalid='true'] {
-		border-color: #b91c1c;
-	}
+
 	.hint {
-		font-size: 0.875rem;
-		color: #52525b;
+		font-size: 15px;
 	}
-	.error {
-		font-size: 0.875rem;
-		color: #b91c1c;
-	}
+
 	.summary {
 		margin: 0;
-		color: #b91c1c;
-		font-weight: 600;
+		background: var(--color-bg); /* stands out on the form's surface */
 	}
+
 	button {
 		justify-self: start;
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
-		cursor: pointer;
+	}
+
+	@media (max-width: 640px) {
+		.weekly-form {
+			padding: 18px 16px;
+		}
 	}
 </style>

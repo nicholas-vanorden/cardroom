@@ -15,21 +15,30 @@
 <style>
 	.badge {
 		display: inline-block;
-		padding: 0.1rem 0.5rem;
+		padding: 2px 12px;
+		border: 1px solid;
 		border-radius: 999px;
-		font-size: 0.8rem;
+		color: var(--color-text);
+		font-family: var(--font-body);
+		font-size: 15px;
 		font-weight: 600;
+		letter-spacing: 0;
+		line-height: 1.4;
+		white-space: nowrap;
 	}
+
 	.draft {
-		background: #e4e4e7;
-		color: #3f3f46;
+		border-color: var(--color-text-label);
+		color: var(--color-text-label);
 	}
+
 	.published {
-		background: #dcfce7;
-		color: #14532d;
+		border-color: var(--color-success);
+		background: color-mix(in srgb, var(--color-success) 22%, transparent);
 	}
+
 	.cancelled {
-		background: #fee2e2;
-		color: #991b1b;
+		border-color: var(--color-red-hover);
+		background: color-mix(in srgb, var(--color-red) 25%, transparent);
 	}
 </style>

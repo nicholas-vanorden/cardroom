@@ -174,6 +174,26 @@
 		margin: 0 auto;
 	}
 
+	/* Admin pages are plainer than the public ones: smaller page titles. */
+	.content :global(h1) {
+		font-size: 40px;
+		overflow-wrap: anywhere;
+	}
+
+	/* A page title with an action beside it, wrapping under it when there's no room. */
+	.content :global(.heading) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 20px;
+		margin-bottom: 20px;
+	}
+
+	.content :global(.heading > :is(h1, h2)) {
+		margin: 0;
+	}
+
 	@media (max-width: 640px) {
 		header {
 			padding: 0 var(--page-pad-x-narrow);
@@ -193,6 +213,14 @@
 
 		main {
 			padding: 20px var(--page-pad-x-narrow) 40px;
+		}
+
+		.content :global(h1) {
+			font-size: 30px;
+		}
+
+		.content :global(h2) {
+			font-size: 26px;
 		}
 	}
 </style>

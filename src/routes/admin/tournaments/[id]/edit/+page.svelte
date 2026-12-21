@@ -33,13 +33,3 @@
 
 <TournamentForm values={form?.values ?? data.values} errors={form?.errors} submitLabel="Save changes" />
 
-<style>
-	.message {
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
-	}
-	.error {
-		background: #fee2e2;
-		color: #991b1b;
-	}
-</style>

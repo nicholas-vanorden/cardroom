@@ -11,11 +11,14 @@
  *   .cream             cream filled button (on <button> or .button)
  *   .cream-outline     cream outlined button (on <button> or .button)
  *   .danger            red outlined button for destructive actions
+ *   .compact           a smaller button, for in-table and row actions
  *   .link              a <button> that looks like a link
  *   .card              surface panel with a border and rounded corners
  *   .felt              red suit-texture panel (forms, call-to-action bands)
  *   .suits             dark suit-texture page background (public pages)
  *   .message           message box, with .success, .error or .notice
+ *   .field-error       a form field's error, under the field
+ *   .scroll-x          wrapper that lets a wide table scroll inside itself
  *   .number            right-aligned, tabular-figure table cell
  *   .hint              secondary, muted text
  *   .visually-hidden   hidden on screen, still read by screen readers
@@ -313,6 +316,14 @@ input[type='submit']:disabled:hover {
 	color: var(--color-on-red);
 }
 
+/* Smaller than the touch-sized default; for actions inside table rows and lists. */
+button.compact,
+.button.compact {
+	min-height: 36px;
+	padding: 0 14px;
+	font-size: 15px;
+}
+
 button.link {
 	display: inline;
 	min-height: 0;
@@ -369,6 +380,18 @@ textarea:focus-visible {
 	outline-offset: 2px;
 }
 
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+	border: 2px solid var(--color-red-hover);
+}
+
+.field-error {
+	color: var(--color-red-hover);
+	font-size: 15px;
+	font-weight: 600;
+}
+
 input[type='checkbox'],
 input[type='radio'] {
 	width: 20px;
@@ -414,6 +437,13 @@ th.number,
 td.number {
 	text-align: right;
 	font-variant-numeric: tabular-nums;
+}
+
+/* A wide table scrolls sideways inside this wrapper, not the whole page. */
+.scroll-x {
+	position: relative; /* so it clips absolutely positioned content too, such as .visually-hidden */
+	max-width: 100%;
+	overflow-x: auto;
 }
 
 /* Panels */

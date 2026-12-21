@@ -28,34 +28,25 @@
 	submitLabel="Save changes"
 />
 
-<form method="POST" action="?/delete" class="delete" onsubmit={confirmDelete}>
+<form method="POST" action="?/delete" class="delete card" onsubmit={confirmDelete}>
 	<p>Deleting removes this Weekly Result and its Points.</p>
-	<button type="submit">Delete</button>
+	<button type="submit" class="danger">Delete</button>
 </form>
 
 <style>
 	.delete {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
-		max-width: 36rem;
-		margin-top: 2rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid #fecaca;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
+		gap: 12px 20px;
+		max-width: 40rem;
+		margin-top: 32px;
+		padding: 18px 22px;
 	}
+
 	.delete p {
+		flex: 1 1 18rem;
 		margin: 0;
-	}
-	.delete button {
-		font: inherit;
-		padding: 0.5rem 1.25rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #b91c1c;
-		color: white;
-		cursor: pointer;
 	}
 </style>

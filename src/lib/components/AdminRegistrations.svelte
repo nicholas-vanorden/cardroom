@@ -92,7 +92,7 @@
 				{#if picked}
 					<input type="hidden" name="playerId" value={picked.id} />
 					<input type="hidden" name="name" value={fullName(picked)} />
-					<p>
+					<p class="picked">
 						<strong>{fullName(picked)}</strong>
 						{#if picked.email}<small>{picked.email}</small>{/if}
 						<button type="button" class="link" onclick={() => (picked = null)}>Change</button>
@@ -126,36 +126,38 @@
 	{#if items.length === 0}
 		<p class="hint">None.</p>
 	{:else}
-		<table>
-			<thead>
-				<tr>
-					<th scope="col">#</th>
-					<th scope="col">Name</th>
-					<th scope="col">Email</th>
-					<th scope="col">Phone</th>
-					{#if open}<th scope="col"><span class="visually-hidden">Remove</span></th>{/if}
-				</tr>
-			</thead>
-			<tbody>
-				{#each items as registration, i (registration.id)}
+		<div class="scroll-x">
+			<table>
+				<thead>
 					<tr>
-						<td>{i + 1}</td>
-						<td><a href="/admin/players/{registration.player.id}">{fullName(registration.player)}</a></td>
-						<td>{registration.player.email ?? '—'}</td>
-						<td>{registration.player.phone ?? '—'}</td>
-						{#if open}
-							<td>
-								<form method="POST" action="?/removeRegistration" onsubmit={confirmRemove(registration)}>
-									<input type="hidden" name="registrationId" value={registration.id} />
-									<input type="hidden" name="name" value={fullName(registration.player)} />
-									<button type="submit" class="danger">Remove</button>
-								</form>
-							</td>
-						{/if}
+						<th scope="col" class="number">#</th>
+						<th scope="col">Name</th>
+						<th scope="col">Email</th>
+						<th scope="col">Phone</th>
+						{#if open}<th scope="col"><span class="visually-hidden">Remove</span></th>{/if}
 					</tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each items as registration, i (registration.id)}
+						<tr>
+							<td class="number">{i + 1}</td>
+							<td><a href="/admin/players/{registration.player.id}">{fullName(registration.player)}</a></td>
+							<td>{registration.player.email ?? '—'}</td>
+							<td>{registration.player.phone ?? '—'}</td>
+							{#if open}
+								<td>
+									<form method="POST" action="?/removeRegistration" onsubmit={confirmRemove(registration)}>
+										<input type="hidden" name="registrationId" value={registration.id} />
+										<input type="hidden" name="name" value={fullName(registration.player)} />
+										<button type="submit" class="compact danger">Remove</button>
+									</form>
+								</td>
+							{/if}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{/if}
 {/snippet}
 
@@ -182,108 +184,89 @@
 
 <style>
 	.registrations {
-		margin: 1.5rem 0;
+		margin: 40px 0;
 	}
-	.message {
-		padding: 0.75rem 1rem;
-		border-radius: 0.5rem;
-	}
+
 	.message p {
-		margin: 0.25rem 0;
+		margin: 4px 0;
 	}
-	.success {
-		background: #dcfce7;
+
+	h3 {
+		margin-top: 28px;
 	}
-	.error {
-		background: #fee2e2;
-		color: #991b1b;
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		background: var(--color-surface);
-	}
-	th,
+
 	td {
-		text-align: left;
-		padding: 0.375rem 0.5rem;
-		border-bottom: 1px solid #e4e4e7;
+		vertical-align: middle;
 	}
-	.hint {
-		color: #52525b;
+
+	/* Email and phone: keep each on one line; a wide table scrolls instead. */
+	td:nth-child(3),
+	td:nth-child(4) {
+		white-space: nowrap;
 	}
+
+	td:last-child form {
+		display: flex;
+		justify-content: flex-end;
+	}
+
 	.add {
 		display: grid;
-		gap: 1rem;
-		grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+		gap: 20px;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 		align-items: start;
 	}
+
 	.card {
 		display: grid;
-		gap: 0.5rem;
-		padding: 0.75rem 1rem;
-		border: 1px solid #d4d4d8;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+		min-width: 0;
 	}
+
 	.card h4,
 	.card p {
 		margin: 0;
 	}
+
+	.picked {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+	}
+
 	label {
 		display: grid;
-		gap: 0.25rem;
+		gap: 6px;
+		font-size: 16px;
+		font-weight: 600;
 	}
+
 	label.check {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 10px;
+		min-height: var(--touch-link);
+		font-weight: 500;
 	}
-	input:not([type='checkbox']) {
-		font: inherit;
-		padding: 0.375rem 0.5rem;
-		border: 1px solid #a1a1aa;
-		border-radius: 0.375rem;
+
+	input {
+		font-weight: 400;
 	}
-	[aria-invalid='true'] {
-		border-color: #b91c1c;
-	}
-	.field-error {
-		font-size: 0.875rem;
-		color: #b91c1c;
-	}
-	button {
-		font: inherit;
-		cursor: pointer;
-	}
-	button[type='submit'] {
+
+	button[type='submit']:not(.compact) {
 		justify-self: start;
-		padding: 0.4rem 1rem;
-		border: 0;
-		border-radius: 0.375rem;
-		background: #14532d;
-		color: white;
 	}
-	button.danger {
-		background: #b91c1c;
-		padding: 0.25rem 0.75rem;
-	}
-	button.link {
-		border: 0;
-		background: none;
-		color: #1d4ed8;
-		text-decoration: underline;
-		padding: 0;
-	}
+
 	small {
-		color: #52525b;
+		margin-left: 0.3em;
+		color: var(--color-text-label);
+		font-size: 15px;
+		font-weight: 400;
 	}
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
+
+	.hint {
+		font-size: 15px;
 	}
 </style>

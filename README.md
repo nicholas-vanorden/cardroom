@@ -8,7 +8,8 @@ Website for 93 Poker Room ([93pokerroom.com](https://93pokerroom.com)), a single
 
 ### For players (public)
 
-- **Schedule.** Upcoming tournaments, each with its own page showing date and start time (Mountain time), buy-in, rebuy price, chips and period, add-on price and chips, starting chips, and notes.
+- **Landing page.** `/` goes to the Schedule while any tournament is taking online registrations, and to the Weekly Tournaments otherwise.
+- **Schedule.** At `/schedule`, upcoming tournaments, each with its own page showing date and start time (Mountain time), buy-in, rebuy price, chips and period, add-on price and chips, starting chips, and notes.
 - **Registration.** Players enter first name, last name, email, and optionally a phone number. There is no account and no online payment; buy-ins, rebuys, and add-ons are paid in person at the room.
   - Registration closes at a deadline the admin sets for each tournament.
   - Each tournament has a seat limit. Once it's reached, new registrations join a waitlist. When someone cancels, the first person on the waitlist moves up automatically and is emailed. That stops at the registration deadline.

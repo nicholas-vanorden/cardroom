@@ -8,7 +8,7 @@
 
 	/** The nav's sections, each with the paths that count as being in it. */
 	const sections = [
-		{ href: '/', label: 'Schedule', alsoUnder: '/tournaments/' },
+		{ href: '/schedule', label: 'Schedule', alsoUnder: '/tournaments/' },
 		{ href: '/weekly-tournaments', label: 'Weekly Tournaments' },
 		{ href: '/results', label: 'Results', alsoUnder: '/results/' },
 		{ href: '/leaderboard', label: 'Leaderboard' }

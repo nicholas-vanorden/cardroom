@@ -76,7 +76,7 @@
 <h2>Actions</h2>
 
 <form method="POST" action="?/copy" class="action card">
-	<p>Copy this Tournament into a new Draft. Every detail is copied, and online registration closes as long before the new start as it does here.</p>
+	<p>Copy this Tournament into a new Draft.</p>
 	<label class="field">
 		New start (Mountain time)
 		<input

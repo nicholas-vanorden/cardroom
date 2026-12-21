@@ -1,7 +1,7 @@
 import { addRegistrationAction, removeRegistrationAction } from '#lib/server/admin-registration-form.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { tournamentIdParam } from '#lib/server/tournament-id.ts';
-import { addCardRoomDays, cardRoomDateTime } from '#lib/time.ts';
+import { copyStartSuggestion } from '#lib/time.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -20,8 +20,7 @@ export const load: PageServerLoad = async ({ params }) => {
 		seats,
 		registrations,
 		hasResults: postedResults !== null,
-		// Weekly games are the usual reason to copy, so suggest the same time a week later.
-		copyStartsAt: addCardRoomDays(cardRoomDateTime(tournament.startsAt), 7)
+		copyStartsAt: copyStartSuggestion(tournament.startsAt)
 	};
 };
 

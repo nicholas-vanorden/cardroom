@@ -275,3 +275,60 @@ describe('registering again after cancelling', () => {
 		expect((await room.getCancelView(newToken, beforeDeadline))?.state).toBe('cancellable');
 	});
 });
+
+describe('the Log of cancellations by link', () => {
+	/** The Player Log entries about cancelling, newest first. */
+	async function cancelEntries() {
+		const { entries } = await createCardRoom(env.DB).listLog({ kind: 'player', query: 'Cancelled', limit: 50 });
+		return entries;
+	}
+
+	it('records the cancellation, naming the Player and the Tournament', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const token = await registerAndGetToken(tournament.id, 'ada@example.com');
+		const [registration] = await room.listRegistrations(tournament.id);
+
+		await room.cancelByToken(token, beforeDeadline);
+
+		expect(await cancelEntries()).toEqual([
+			{
+				id: expect.any(Number),
+				at: beforeDeadline.toISOString(),
+				kind: 'player',
+				level: 'info',
+				actor: 'ada Player',
+				message: "Cancelled their Registration for Thursday Night Hold'em.",
+				tournamentId: tournament.id,
+				playerId: registration.player.id,
+				relatedPlayerId: null
+			}
+		]);
+	});
+
+	it('never copies the email address or the cancel token', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const token = await registerAndGetToken(tournament.id, 'ada@example.com');
+
+		await room.cancelByToken(token, beforeDeadline);
+
+		const logged = JSON.stringify(await cancelEntries());
+		expect(logged).not.toContain('ada@example.com');
+		expect(logged).not.toContain(token);
+	});
+
+	it('records nothing when nothing is cancelled', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const token = await registerAndGetToken(tournament.id, 'ada@example.com');
+		const late = await registerAndGetToken(tournament.id, 'late@example.com');
+		await room.cancelByToken(token, beforeDeadline);
+
+		await room.cancelByToken(token, beforeDeadline);
+		await room.cancelByToken(late, atStart);
+		await room.cancelByToken('no-such-token', beforeDeadline);
+
+		expect(await cancelEntries()).toHaveLength(1);
+	});
+});

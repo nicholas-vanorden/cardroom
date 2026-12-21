@@ -35,7 +35,8 @@ export async function scheduled(controller: ScheduledController, env: Env): Prom
 		now: new Date(controller.scheduledTime),
 		dailyCap: dailyCap(env.EMAIL_DAILY_CAP),
 		maxSendsPerRun: MAX_SENDS_PER_RUN,
-		siteUrl
+		siteUrl,
+		contact: { name: env.WEEKLY_CONTACT_NAME ?? '', number: env.WEEKLY_CONTACT_NUMBER ?? '' }
 	});
 	if (result.sent > 0 || result.failed > 0) {
 		console.log(`Outbox: sent ${result.sent}, failed ${result.failed}.`);

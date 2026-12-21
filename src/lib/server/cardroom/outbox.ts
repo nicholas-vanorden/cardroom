@@ -1,4 +1,4 @@
-import { renderEmail } from './emails.ts';
+import { renderEmail, type ReplyContact } from './emails.ts';
 import type { RegistrationStatus } from './registrations.ts';
 
 /**
@@ -105,6 +105,8 @@ export interface DeliverOutboxOptions {
 	maxSendsPerRun: number;
 	/** The site's public base URL, e.g. "https://example.com", for links in the emails. */
 	siteUrl: string;
+	/** Who Players can call or text instead of replying. The line is left off if either part is blank. */
+	contact: ReplyContact;
 }
 
 export interface DeliverOutboxResult {
@@ -135,7 +137,8 @@ export function outboxOperations(db: D1Database) {
 			now,
 			dailyCap,
 			maxSendsPerRun,
-			siteUrl
+			siteUrl,
+			contact
 		}: DeliverOutboxOptions): Promise<DeliverOutboxResult> {
 			const at = now.toISOString();
 			const dayStart = `${at.slice(0, 10)}T00:00:00.000Z`;
@@ -161,7 +164,7 @@ export function outboxOperations(db: D1Database) {
 					const content = { kind: row.kind, data: JSON.parse(row.data) } as EmailContent;
 					await send({
 						to: row.recipient,
-						...renderEmail(content, siteUrl),
+						...renderEmail(content, siteUrl, contact),
 						idempotencyKey: `outbox-${row.id}`
 					});
 				} catch (e) {

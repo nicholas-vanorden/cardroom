@@ -1,3 +1,4 @@
+import { BRAND_NAME, CITY_STATE } from '#lib/brand.ts';
 import { formatDollars } from '#lib/money.ts';
 import { formatCardRoomTime } from '#lib/time.ts';
 import type { EmailContent } from './outbox.ts';
@@ -8,18 +9,36 @@ export interface RenderedEmail {
 	text: string;
 }
 
-const SIGN_OFF = 'The Card Room, Eureka, Montana';
+/**
+ * Who Players can call or text with questions, since replies to email aren't read: the
+ * Weekly Tournament contact. Either part may be blank.
+ */
+export interface ReplyContact {
+	name: string;
+	number: string;
+}
+
+const SIGN_OFF = `${BRAND_NAME}, ${CITY_STATE}`;
+
+/** The closing paragraphs: the sign-off, then who to contact instead of replying, if anyone. */
+function closing(contact: ReplyContact | undefined): string[][] {
+	const name = contact?.name.trim();
+	const number = contact?.number.trim();
+	if (!name || !number) return [[SIGN_OFF]];
+	return [[SIGN_OFF], [`Replies to this address aren't read. Questions? Call or text ${name} at ${number}.`]];
+}
 
 /**
  * Renders an outbox email as plain text, with times in the Card Room's (Mountain) time.
- * `siteUrl` is the site's public base URL, which links are built on.
+ * `siteUrl` is the site's public base URL, which links are built on. The email ends with
+ * `contact`, unless either part of it is blank.
  */
-export function renderEmail(email: EmailContent, siteUrl: string): RenderedEmail {
+export function renderEmail(email: EmailContent, siteUrl: string, contact?: ReplyContact): RenderedEmail {
 	const base = siteUrl.replace(/\/+$/, '');
 	const link = (path: string) => `${base}${path}`;
 	const details = (tournamentId: number) => `Tournament details: ${link(`/tournaments/${tournamentId}`)}`;
 	const lines = (...paragraphs: string[][]) =>
-		[...paragraphs, [SIGN_OFF]].map((p) => p.join('\n')).join('\n\n');
+		[...paragraphs, ...closing(contact)].map((p) => p.join('\n')).join('\n\n');
 
 	switch (email.kind) {
 		case 'confirmation': {

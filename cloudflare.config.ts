@@ -17,13 +17,16 @@ export default defineConfig(({ mode }) => {
 				/** The Cloudflare Access team domain and application audience (AUD) tag guarding /admin. */
 				ACCESS_TEAM_DOMAIN: bindings.secret(),
 				ACCESS_AUDIENCE: bindings.secret(),
-				/** Who to call or text to reserve a seat in a Weekly Tournament. Blank leaves the line off. */
+				/**
+				 * Who to call or text to reserve a seat in a Weekly Tournament, also named at the end of
+				 * Player emails. Blank leaves it off.
+				 */
 				WEEKLY_CONTACT_NAME: bindings.text(vars.WEEKLY_CONTACT_NAME ?? ''),
 				WEEKLY_CONTACT_NUMBER: bindings.text(vars.WEEKLY_CONTACT_NUMBER ?? ''),
 				/** Email to Players goes through Resend (ADR 0004). Without a key, nothing is sent. */
 				RESEND_API_KEY: bindings.secret(),
 				/** Resend's test sender delivers only to the Resend account owner's own address. */
-				EMAIL_FROM: bindings.text(vars.EMAIL_FROM || 'Card Room <onboarding@resend.dev>'),
+				EMAIL_FROM: bindings.text(vars.EMAIL_FROM || '93 Poker Room <onboarding@resend.dev>'),
 				/** The most emails sent per UTC day. Resend's free plan allows 100. */
 				EMAIL_DAILY_CAP: bindings.text(vars.EMAIL_DAILY_CAP || '100'),
 				/** The site's public base URL, for links in emails. Without it, nothing is sent. */

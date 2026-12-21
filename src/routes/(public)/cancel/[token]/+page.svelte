@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import { formatCardRoomTime } from '#lib/time.ts';
 	import type { PageProps } from './$types';
 
@@ -8,7 +9,7 @@
 </script>
 
 <svelte:head>
-	<title>Cancel registration · Eureka Card Room</title>
+	<title>{pageTitle('Cancel registration')}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 

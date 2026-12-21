@@ -4,18 +4,31 @@
 	let { data, children }: LayoutProps = $props();
 </script>
 
-<div class="admin-bar">
-	<nav>
-		<a href="/admin">Admin: Tournaments</a>
-		<a href="/admin/weekly">Weekly</a>
-		<a href="/admin/players">Players</a>
-	</nav>
-	<span>Signed in as {data.adminEmail}</span>
-</div>
+<!-- A plain page wrapper until the admin layout ticket (#45) gives admin its own header. -->
+<main>
+	<div class="admin-bar">
+		<nav>
+			<a href="/admin">Admin: Tournaments</a>
+			<a href="/admin/weekly">Weekly</a>
+			<a href="/admin/players">Players</a>
+		</nav>
+		<span>Signed in as {data.adminEmail}</span>
+	</div>
 
-{@render children()}
+	{@render children()}
+</main>
 
 <style>
+	main {
+		max-width: var(--content-max);
+		margin: 0 auto;
+		padding: 24px var(--page-pad-x) 48px;
+	}
+	@media (max-width: 640px) {
+		main {
+			padding: 16px var(--page-pad-x-narrow) 36px;
+		}
+	}
 	.admin-bar nav {
 		display: flex;
 		gap: 1rem;

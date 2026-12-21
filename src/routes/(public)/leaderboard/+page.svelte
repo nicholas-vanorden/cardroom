@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import { formatDollars } from '#lib/money.ts';
 	import type { PageProps } from './$types';
 
@@ -8,7 +9,7 @@
 </script>
 
 <svelte:head>
-	<title>Leaderboard · Eureka Card Room</title>
+	<title>{pageTitle('Leaderboard')}</title>
 </svelte:head>
 
 <h1>Leaderboard</h1>

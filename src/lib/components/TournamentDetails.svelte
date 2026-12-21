@@ -3,7 +3,17 @@
 	import { formatDollars } from '#lib/money.ts';
 	import { formatCardRoomTime } from '#lib/time.ts';
 
-	let { tournament }: { tournament: PublicTournament } = $props();
+	let {
+		tournament,
+		figures = true,
+		notes = true
+	}: {
+		tournament: PublicTournament;
+		/** Whether to list the Buy-in, starting chips and seats. Off where a page shows them separately. */
+		figures?: boolean;
+		/** Whether to show the notes under the list. Off where a page shows them separately. */
+		notes?: boolean;
+	} = $props();
 
 	const formatChips = (n: number) => n.toLocaleString('en-US');
 </script>
@@ -15,11 +25,13 @@
 	<dt>Online registration closes</dt>
 	<dd>{formatCardRoomTime(tournament.registrationDeadline)}</dd>
 
-	<dt>Buy-in</dt>
-	<dd>{formatDollars(tournament.buyInCents)}</dd>
+	{#if figures}
+		<dt>Buy-in</dt>
+		<dd>{formatDollars(tournament.buyInCents)}</dd>
 
-	<dt>Starting chips</dt>
-	<dd>{formatChips(tournament.startingChips)}</dd>
+		<dt>Starting chips</dt>
+		<dd>{formatChips(tournament.startingChips)}</dd>
+	{/if}
 
 	<dt>Rebuys</dt>
 	<dd>
@@ -47,28 +59,70 @@
 		</dd>
 	{/if}
 
-	<dt>Seats</dt>
-	<dd>{tournament.seatLimit}</dd>
+	{#if figures}
+		<dt>Seats</dt>
+		<dd>{tournament.seatLimit}</dd>
+	{/if}
 </dl>
 
-{#if tournament.notes}
+{#if notes && tournament.notes}
 	<p class="notes">{tournament.notes}</p>
 {/if}
 
 <style>
 	.details {
 		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 0.4rem 1.5rem;
+		grid-template-columns: 200px minmax(0, 1fr);
 		margin: 0 0 1rem;
+		padding: 4px 22px;
+		background: var(--color-surface);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		font-size: 17px;
+		line-height: 1.45;
 	}
-	dt {
-		font-weight: 600;
-	}
+
+	dt,
 	dd {
 		margin: 0;
+		padding: 13px 0;
+		border-bottom: 1px solid var(--color-divider);
 	}
+
+	dt {
+		font-weight: 600;
+		color: var(--color-text-label);
+	}
+
+	dd {
+		color: var(--color-text);
+	}
+
+	dt:last-of-type,
+	dd:last-of-type {
+		border-bottom: 0;
+	}
+
 	.notes {
+		margin: 0 0 1rem;
+		color: var(--color-text-muted);
+		font-size: 17px;
+		line-height: 1.6;
 		white-space: pre-line;
+	}
+
+	@media (max-width: 640px) {
+		.details {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		dt {
+			padding: 12px 0 2px;
+			border-bottom: 0;
+		}
+
+		dd {
+			padding: 0 0 12px;
+		}
 	}
 </style>

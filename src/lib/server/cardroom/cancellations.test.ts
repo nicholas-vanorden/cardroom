@@ -332,3 +332,49 @@ describe('the Log of cancellations by link', () => {
 		expect(await cancelEntries()).toHaveLength(1);
 	});
 });
+
+describe('the Log of Waitlist moves', () => {
+	/** The system Log entries about moving up from the Waitlist, newest first. */
+	async function moveEntries() {
+		const { entries } = await createCardRoom(env.DB).listLog({ kind: 'system', query: 'Waitlist', limit: 50 });
+		return entries;
+	}
+
+	it('records each Player moved up when a cancellation frees a seat', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ name: 'Friday Deepstack', seatLimit: '1' });
+		const token = await registerAndGetToken(tournament.id, 'seated@example.com');
+		await registerAndGetToken(tournament.id, 'first@example.com');
+		await registerAndGetToken(tournament.id, 'second@example.com');
+		const first = (await room.listRegistrations(tournament.id)).find((r) => r.player.email === 'first@example.com')!;
+
+		await room.cancelByToken(token, beforeDeadline);
+
+		expect(await moveEntries()).toEqual([
+			{
+				id: expect.any(Number),
+				at: beforeDeadline.toISOString(),
+				kind: 'system',
+				level: 'info',
+				actor: null,
+				message: 'Moved first Player up from the Waitlist for Friday Deepstack.',
+				tournamentId: tournament.id,
+				playerId: first.player.id,
+				relatedPlayerId: null
+			}
+		]);
+		expect(JSON.stringify(await moveEntries())).not.toContain('first@example.com');
+	});
+
+	it('records nothing when no one moves up', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ seatLimit: '1' });
+		const afterDeadlineToken = await registerAndGetToken(tournament.id, 'seated@example.com');
+		const waitingToken = await registerAndGetToken(tournament.id, 'waiting@example.com');
+
+		await room.cancelByToken(waitingToken, beforeDeadline);
+		await room.cancelByToken(afterDeadlineToken, afterDeadline);
+
+		expect(await moveEntries()).toEqual([]);
+	});
+});

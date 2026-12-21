@@ -42,7 +42,8 @@ type RegistrationMatch = { cancelToken: string } | { id: number };
  * Tournament is Published and `now` is before its Registration Deadline. `trigger` is SQL about
  * the Tournament `t`, with its parameters. `seatsFreed` is how many confirmed seats a later
  * statement in the same batch frees. Promotion only ever fills up to the Seat Limit.
- * A promoted Player without an email address (a phone-in) is moved up but not emailed.
+ * A promoted Player without an email address (a phone-in) is moved up but not emailed. Each
+ * Player moved up gets a system Log entry.
  */
 export function promotionStatements(
 	db: D1Database,
@@ -67,6 +68,19 @@ export function promotionStatements(
 				JOIN players p ON p.id = r.player_id
 				JOIN tournaments t ON t.id = r.tournament_id
 				WHERE p.email IS NOT NULL AND ${promotable}`
+			)
+			.bind(now, ...promotableParams),
+		// The Log (ADR 0009): a system entry for each Player moved up, emailed or not.
+		db
+			.prepare(
+				`INSERT INTO log_entries (at, kind, level, actor, message, tournament_id, player_id)
+				SELECT ?, 'system', 'info', NULL,
+					'Moved ' || p.first_name || ' ' || p.last_name || ' up from the Waitlist for ' || t.name || '.',
+					t.id, p.id
+				FROM registrations r
+				JOIN players p ON p.id = r.player_id
+				JOIN tournaments t ON t.id = r.tournament_id
+				WHERE ${promotable}`
 			)
 			.bind(now, ...promotableParams),
 		db

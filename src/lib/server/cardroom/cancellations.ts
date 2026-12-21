@@ -165,11 +165,24 @@ export function cancellationOperations(db: D1Database) {
 		 * Registration Deadline.
 		 */
 		async cancelByToken(token: string, now: Date): Promise<CancelResult> {
-			const statements = cancellationStatements(db, { cancelToken: token }, now.toISOString(), {
-				untilStart: true
-			});
-			const results = await db.batch(statements);
-			if (results.at(-1)!.meta.changes === 1) return { outcome: 'cancelled' };
+			const at = now.toISOString();
+			const statements = cancellationStatements(db, { cancelToken: token }, at, { untilStart: true });
+			const results = await db.batch([
+				...statements,
+				// Recorded only if the cancellation just before it changed the Registration.
+				db
+					.prepare(
+						`INSERT INTO log_entries (at, kind, level, actor, message, tournament_id, player_id)
+						SELECT ?, 'player', 'info', p.first_name || ' ' || p.last_name,
+							'Cancelled their Registration for ' || t.name || '.', t.id, p.id
+						FROM registrations r
+						JOIN players p ON p.id = r.player_id
+						JOIN tournaments t ON t.id = r.tournament_id
+						WHERE r.cancel_token = ? AND changes() = 1`
+					)
+					.bind(at, token)
+			]);
+			if (results[statements.length - 1].meta.changes === 1) return { outcome: 'cancelled' };
 
 			const view = await getCancelView(token, now);
 			if (!view) return { outcome: 'not found' };

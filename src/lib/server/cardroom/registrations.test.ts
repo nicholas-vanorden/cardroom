@@ -422,3 +422,187 @@ describe('whether any Tournament is taking online Registrations', () => {
 		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(true);
 	});
 });
+
+/** The Player Log entries, newest first. */
+async function playerLog() {
+	return (await createCardRoom(env.DB).listLog({ kind: 'player', limit: 50 })).entries;
+}
+
+/** Adds a Player straight into the database, as an Admin's earlier add would have. */
+async function insertPlayer(firstName: string, lastName: string, email: string | null = null) {
+	const row = await env.DB.prepare(
+		`INSERT INTO players (first_name, last_name, email, created_at) VALUES (?, ?, ?, ?) RETURNING id`
+	)
+		.bind(firstName, lastName, email, created.toISOString())
+		.first<{ id: number }>();
+	return row!.id;
+}
+
+/** The ID of the Player with this email. */
+async function playerIdOf(email: string) {
+	const row = await env.DB.prepare(`SELECT id FROM players WHERE email = ?`).bind(email).first<{ id: number }>();
+	return row!.id;
+}
+
+describe('the Log of online registrations', () => {
+	const minutesLater = (minutes: number) => new Date(beforeDeadline.getTime() + minutes * 60_000);
+
+	it('records a confirmed Registration, naming the Player and the Tournament', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+
+		await room.register(tournament.id, player({ firstName: ' Ada ', lastName: 'Lovelace ' }), beforeDeadline);
+
+		expect(await playerLog()).toEqual([
+			{
+				id: expect.any(Number),
+				at: beforeDeadline.toISOString(),
+				kind: 'player',
+				level: 'info',
+				actor: 'Ada Lovelace',
+				message: "Registered for Thursday Night Hold'em: confirmed.",
+				tournamentId: tournament.id,
+				playerId: await playerIdOf('ada@example.com'),
+				relatedPlayerId: null
+			}
+		]);
+	});
+
+	it('records a waitlisted Registration with its Waitlist position', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ seatLimit: '1' });
+		await room.register(tournament.id, player({ firstName: 'Seated', email: 'seated@example.com' }), beforeDeadline);
+
+		await room.register(tournament.id, player({ firstName: 'Waiting', email: 'waiting@example.com' }), beforeDeadline);
+
+		const [latest] = await playerLog();
+		expect(latest).toMatchObject({
+			actor: 'Waiting Lovelace',
+			message: "Registered for Thursday Night Hold'em: waitlisted at position 1.",
+			playerId: await playerIdOf('waiting@example.com')
+		});
+	});
+
+	it('records a repeat registration, saying whether it resent the confirmation email', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ seatLimit: '1' });
+		await room.register(tournament.id, player({ firstName: 'Seated', email: 'seated@example.com' }), minutesLater(0));
+		await room.register(tournament.id, player({ firstName: 'Waiting', email: 'waiting@example.com' }), minutesLater(0));
+
+		await room.register(tournament.id, player({ firstName: 'Seated', email: 'seated@example.com' }), minutesLater(5));
+		await room.register(tournament.id, player({ firstName: 'Seated', email: 'seated@example.com' }), minutesLater(10));
+		await room.register(tournament.id, player({ firstName: 'Waiting', email: 'waiting@example.com' }), minutesLater(11));
+
+		const entries = await playerLog();
+		expect(entries.slice(0, 3).map((e) => [e.at, e.message, e.playerId])).toEqual([
+			[
+				minutesLater(11).toISOString(),
+				"Registered again for Thursday Night Hold'em, already waitlisted: resent the confirmation email.",
+				await playerIdOf('waiting@example.com')
+			],
+			[
+				minutesLater(10).toISOString(),
+				"Registered again for Thursday Night Hold'em, already confirmed: resent the confirmation email.",
+				await playerIdOf('seated@example.com')
+			],
+			[
+				minutesLater(5).toISOString(),
+				"Registered again for Thursday Night Hold'em, already confirmed: the confirmation email went out in the last 10 minutes, so it wasn't resent.",
+				await playerIdOf('seated@example.com')
+			]
+		]);
+		expect(entries).toHaveLength(5);
+	});
+
+	it('records nothing when registration is closed or the form is incomplete', async () => {
+		const room = createCardRoom(env.DB);
+		const draft = await createDraft();
+		const tournament = await createPublished();
+
+		await room.register(draft.id, player(), beforeDeadline);
+		await room.register(tournament.id, player({ lastName: ' ' }), beforeDeadline);
+
+		expect(await playerLog()).toEqual([]);
+	});
+
+	it('never copies the email address or the cancel token', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await insertPlayer('Ada', 'Lovelace');
+
+		await room.register(tournament.id, player({ email: 'ada@example.com' }), minutesLater(0));
+		await room.register(tournament.id, player({ email: 'ada@example.com' }), minutesLater(10));
+
+		const [confirmation] = await unsentConfirmations();
+		const token = confirmation.data.cancelPath.replace('/cancel/', '');
+		const logged = JSON.stringify(await playerLog());
+		expect(logged).not.toContain('ada@example.com');
+		expect(logged).not.toContain(token);
+	});
+});
+
+describe('the possible-duplicate warning', () => {
+	it('is written when online registration creates a Player with another Player\'s name', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const other = await insertPlayer('Ada', 'Lovelace');
+
+		await room.register(tournament.id, player({ firstName: ' ADA ', lastName: 'lovelace' }), beforeDeadline);
+
+		const warnings = (await room.listLog({ minLevel: 'warning', limit: 50 })).entries;
+		expect(warnings).toEqual([
+			{
+				id: expect.any(Number),
+				at: beforeDeadline.toISOString(),
+				kind: 'player',
+				level: 'warning',
+				actor: 'ADA lovelace',
+				message: 'Possible duplicate Player: ADA lovelace',
+				tournamentId: tournament.id,
+				playerId: await playerIdOf('ada@example.com'),
+				relatedPlayerId: other
+			}
+		]);
+	});
+
+	it('is written when online registration renames a Player to another Player\'s name', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		const other = await insertPlayer('Ada', 'Lovelace');
+		const renamed = await insertPlayer('Ada', 'L', 'ada@example.com');
+
+		await room.register(tournament.id, player(), beforeDeadline);
+
+		const warnings = (await room.listLog({ minLevel: 'warning', limit: 50 })).entries;
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0]).toMatchObject({
+			message: 'Possible duplicate Player: Ada Lovelace',
+			playerId: renamed,
+			relatedPlayerId: other
+		});
+	});
+
+	it('is not written again when the Player registers again under the same name', async () => {
+		const room = createCardRoom(env.DB);
+		const first = await createPublished({ name: 'First' });
+		const second = await createPublished({ name: 'Second' });
+		await insertPlayer('Ada', 'Lovelace');
+		await room.register(first.id, player(), beforeDeadline);
+
+		await room.register(second.id, player({ firstName: 'ada' }), beforeDeadline);
+
+		expect((await room.listLog({ minLevel: 'warning', limit: 50 })).entries).toHaveLength(1);
+	});
+
+	it('is not written for a name no other Player has', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await insertPlayer('Ada', 'L');
+		await insertPlayer('Ada', 'Lovelace', 'ada@example.com');
+
+		await room.register(tournament.id, player({ lastName: 'King' }), beforeDeadline);
+		await room.register(tournament.id, player({ email: 'other@example.com', lastName: 'Byron' }), beforeDeadline);
+
+		expect((await room.listLog({ minLevel: 'warning', limit: 50 })).entries).toEqual([]);
+	});
+});

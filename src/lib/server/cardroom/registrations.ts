@@ -1,4 +1,4 @@
-import { EMAIL, type Player } from './players.ts';
+import { EMAIL, PLAYER_COLUMNS, findNamesake, sameName, toPlayer, type Player, type PlayerRow } from './players.ts';
 
 /** What a Player enters on the online registration form. */
 export interface RegistrationFields {
@@ -173,6 +173,28 @@ export function registrationOperations(db: D1Database) {
 				AND (r.confirmation_queued_at IS NULL OR r.confirmation_queued_at <= ?)`;
 			const earlierParams = [tournamentId, cancelToken, email, resendCutoff];
 
+			// The Player this email belongs to, before the registration creates or renames them.
+			const existing = await db
+				.prepare(`SELECT ${PLAYER_COLUMNS} FROM players WHERE email = ?`)
+				.bind(email)
+				.first<PlayerRow>();
+			const takesNewName = !existing || !sameName(toPlayer(existing), { firstName, lastName });
+			const namesake = takesNewName ? await findNamesake(db, { firstName, lastName }, existing?.id ?? null) : null;
+
+			const actor = `${firstName} ${lastName}`;
+			/** A statement recording a Player entry by this Player, `message` being SQL over `t`, `p` and `r`. */
+			const logRegistration = (message: string, where: string, ...params: unknown[]) =>
+				db
+					.prepare(
+						`INSERT INTO log_entries (at, kind, level, actor, message, tournament_id, player_id)
+						SELECT ?, 'player', 'info', ?, ${message}, t.id, p.id
+						FROM registrations r
+						JOIN players p ON p.id = r.player_id
+						JOIN tournaments t ON t.id = r.tournament_id
+						WHERE ${where}`
+					)
+					.bind(at, actor, ...params);
+
 			await db.batch([
 				db
 					.prepare(
@@ -184,6 +206,17 @@ export function registrationOperations(db: D1Database) {
 							phone = COALESCE(excluded.phone, players.phone)`
 					)
 					.bind(firstName, lastName, email, phone, at),
+				// Online registration may give a Player another Player's name, but an Admin should know.
+				...(namesake
+					? [
+							db
+								.prepare(
+									`INSERT INTO log_entries (at, kind, level, actor, message, tournament_id, player_id, related_player_id)
+									SELECT ?, 'player', 'warning', ?, ?, ?, id, ? FROM players WHERE email = ?`
+								)
+								.bind(at, actor, `Possible duplicate Player: ${actor}`, tournamentId, namesake.id, email)
+						]
+					: []),
 				db
 					.prepare(
 						`INSERT INTO registrations (
@@ -198,7 +231,26 @@ export function registrationOperations(db: D1Database) {
 								WHERE tournament_id = t.id AND player_id = p.id AND status <> 'cancelled')`
 					)
 					.bind(cancelToken, at, at, tournamentId, at, email),
+				logRegistration(
+					`'Registered for ' || t.name || CASE r.status WHEN 'confirmed' THEN ': confirmed.'
+						ELSE ': waitlisted at position ' || ${WAITLIST_POSITION} || '.' END`,
+					'r.cancel_token = ?',
+					cancelToken
+				),
 				queueConfirmation(db, 'r.cancel_token = ?', at, cancelToken),
+				// A repeat registration, recorded before the resend below marks it as sent.
+				logRegistration(
+					`'Registered again for ' || t.name || ', already ' || r.status || ': ' || CASE
+						WHEN r.confirmation_queued_at IS NULL OR r.confirmation_queued_at <= ?
+						THEN 'resent the confirmation email.'
+						ELSE 'the confirmation email went out in the last 10 minutes, so it wasn''t resent.' END`,
+					`r.tournament_id = ? AND r.status <> 'cancelled' AND r.cancel_token <> ?
+						AND r.player_id = (SELECT id FROM players WHERE email = ?)`,
+					resendCutoff,
+					tournamentId,
+					cancelToken,
+					email
+				),
 				queueConfirmation(db, earlierDueForResend, at, ...earlierParams),
 				db
 					.prepare(`UPDATE registrations AS r SET confirmation_queued_at = ? WHERE ${earlierDueForResend}`)

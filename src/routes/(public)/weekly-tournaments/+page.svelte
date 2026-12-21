@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import { DAYS_OF_WEEK, formatWallClockTime } from '#lib/weekly.ts';
 	import type { PageProps } from './$types';
 
@@ -15,7 +16,7 @@
 </script>
 
 <svelte:head>
-	<title>Weekly Tournaments · Eureka Card Room</title>
+	<title>{pageTitle('Weekly Tournaments')}</title>
 </svelte:head>
 
 <h1>Weekly Tournaments</h1>
@@ -106,7 +107,7 @@
 		padding: 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.name {
 		font-weight: 600;
@@ -132,7 +133,7 @@
 	.leaderboard {
 		width: 100%;
 		border-collapse: collapse;
-		background: white;
+		background: var(--color-surface);
 	}
 	.leaderboard th,
 	.leaderboard td {

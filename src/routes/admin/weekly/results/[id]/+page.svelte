@@ -43,7 +43,7 @@
 		padding: 0.75rem 1rem;
 		border: 1px solid #fecaca;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.delete p {
 		margin: 0;

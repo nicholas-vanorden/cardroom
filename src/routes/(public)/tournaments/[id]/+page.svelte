@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import RegistrationForm from '#lib/components/RegistrationForm.svelte';
 	import TournamentDetails from '#lib/components/TournamentDetails.svelte';
 	import type { PageProps } from './$types';
@@ -8,7 +9,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.tournament.name} · Eureka Card Room</title>
+	<title>{pageTitle(data.tournament.name)}</title>
 </svelte:head>
 
 <p><a href="/">← Schedule</a></p>
@@ -103,7 +104,7 @@
 		padding: 0.75rem 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.message {
 		padding: 0.75rem 1rem;

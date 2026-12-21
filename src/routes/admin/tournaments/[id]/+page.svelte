@@ -148,7 +148,7 @@
 		padding: 0.75rem 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.action p {
 		margin: 0;
@@ -191,7 +191,7 @@
 		padding: 0.75rem 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 	}
 	.publish p {
 		margin: 0;

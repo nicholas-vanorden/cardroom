@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import { formatCardRoomTime } from '#lib/time.ts';
 	import type { PageProps } from './$types';
 
@@ -6,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>Results · Eureka Card Room</title>
+	<title>{pageTitle('Results')}</title>
 </svelte:head>
 
 <h1>Results</h1>
@@ -39,7 +40,7 @@
 		padding: 1rem;
 		border: 1px solid #d4d4d8;
 		border-radius: 0.5rem;
-		background: white;
+		background: var(--color-surface);
 		color: inherit;
 		text-decoration: none;
 	}

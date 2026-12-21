@@ -20,6 +20,7 @@ export type {
 	NewPlayerErrors,
 	NewPlayerFields,
 	Player,
+	PlayerClashes,
 	PlayerErrors,
 	PlayerFields,
 	UpdatePlayerResult

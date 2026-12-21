@@ -19,7 +19,7 @@ export const actions: Actions = {
 		const result = await cardRoom().updatePlayer(playerIdParam(params.id), values);
 		if (!result.ok) {
 			if ('error' in result) error(404, result.error);
-			return fail(400, { values, errors: result.errors });
+			return fail(400, { values, errors: result.errors, clashes: result.clashes ?? {} });
 		}
 		return { saved: true };
 	},

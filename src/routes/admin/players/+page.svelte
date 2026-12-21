@@ -1,8 +1,13 @@
 <script lang="ts">
+	import PlayerFieldError from '#lib/components/PlayerFieldError.svelte';
 	import { pageTitle } from '#lib/brand.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+
+	let values = $derived(form?.values ?? { firstName: '', lastName: '', email: '', phone: '' });
+	let errors = $derived(form?.errors ?? {});
+	let clashes = $derived(form?.clashes ?? {});
 </script>
 
 <svelte:head>
@@ -10,6 +15,35 @@
 </svelte:head>
 
 <h1>Players</h1>
+
+<form method="POST" action="?/add" class="add card" novalidate>
+	<h2>Add a Player</h2>
+	{#if Object.keys(errors).length > 0}
+		<p class="message error" role="alert">Please fix the highlighted fields.</p>
+	{/if}
+	<div class="fields">
+		<label>
+			First name
+			<input name="firstName" value={values.firstName} required aria-invalid={!!errors.firstName} />
+			<PlayerFieldError message={errors.firstName} />
+		</label>
+		<label>
+			Last name/initial
+			<input name="lastName" value={values.lastName} required aria-invalid={!!errors.lastName} />
+			<PlayerFieldError message={errors.lastName} player={clashes.lastName} />
+		</label>
+		<label>
+			Email <small>(optional)</small>
+			<input type="email" name="email" value={values.email} aria-invalid={!!errors.email} />
+			<PlayerFieldError message={errors.email} player={clashes.email} />
+		</label>
+		<label>
+			Phone <small>(optional)</small>
+			<input type="tel" name="phone" value={values.phone} />
+		</label>
+	</div>
+	<button type="submit">Add player</button>
+</form>
 
 <form method="GET" class="search">
 	<label>
@@ -41,6 +75,54 @@
 {/if}
 
 <style>
+	.add {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 18px;
+		max-width: 48rem;
+		margin-bottom: 32px;
+	}
+
+	.add h2,
+	.add .message {
+		margin: 0;
+	}
+
+	.add .message {
+		background: var(--color-bg);
+	}
+
+	.fields {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+		gap: 18px 20px;
+		align-items: start;
+	}
+
+	.fields label {
+		display: block;
+		font-size: 16px;
+		font-weight: 600;
+	}
+
+	.fields input {
+		display: block;
+		width: 100%;
+		margin-top: 6px;
+		font-weight: 400;
+	}
+
+	.fields small {
+		margin-left: 0.3em;
+		color: var(--color-text-label);
+		font-size: 15px;
+		font-weight: 400;
+	}
+
+	.add button {
+		justify-self: start;
+	}
+
 	.search {
 		display: flex;
 		flex-wrap: wrap;

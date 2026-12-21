@@ -5,9 +5,17 @@
 	`removeRegistration` actions.
 -->
 <script lang="ts">
+	import PlayerFieldError from '#lib/components/PlayerFieldError.svelte';
 	import PlayerPicker from '#lib/components/PlayerPicker.svelte';
 	import type { RegistrationMessage } from '#lib/server/admin-registration-form.ts';
-	import type { Player, PlayerErrors, Registration, RegistrationFields, Tournament } from '#lib/server/cardroom/index.ts';
+	import type {
+		Player,
+		PlayerClashes,
+		PlayerErrors,
+		Registration,
+		RegistrationFields,
+		Tournament
+	} from '#lib/server/cardroom/index.ts';
 
 	let {
 		tournament,
@@ -20,7 +28,7 @@
 		/** What the last add or remove did. */
 		message?: RegistrationMessage;
 		/** What the Admin entered by hand, when it was refused. */
-		newRegistrant?: { values: RegistrationFields; errors: PlayerErrors };
+		newRegistrant?: { values: RegistrationFields; errors: PlayerErrors; clashes?: PlayerClashes };
 	} = $props();
 
 	let confirmed = $derived(registrations.filter((r) => r.status === 'confirmed'));
@@ -112,7 +120,7 @@
 				<h4>A new Player, or one entered by email</h4>
 				<p class="hint">If the email matches a Player, it's them, with their name updated, and their phone too if you enter one.</p>
 				{@render field('firstName', 'First name')}
-				{@render field('lastName', 'Last name')}
+				{@render field('lastName', 'Last name/initial')}
 				{@render field('email', 'Email', 'email', true)}
 				{@render field('phone', 'Phone', 'tel', true)}
 				{@render overSeatLimit()}
@@ -178,7 +186,10 @@
 			required={!optional}
 			aria-invalid={!!newRegistrant?.errors[name]}
 		/>
-		{#if newRegistrant?.errors[name]}<span class="field-error">{newRegistrant.errors[name]}</span>{/if}
+		<PlayerFieldError
+			message={newRegistrant?.errors[name]}
+			player={name === 'lastName' || name === 'email' ? newRegistrant?.clashes?.[name] : undefined}
+		/>
 	</label>
 {/snippet}
 

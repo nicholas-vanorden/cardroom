@@ -5,7 +5,7 @@ import { createCardRoom, type NewPlayerFields, type PlayerFields } from './index
 const now = new Date('2026-12-18T16:00:00Z');
 
 function newPlayer(overrides: Partial<NewPlayerFields> = {}): NewPlayerFields {
-	return { firstName: 'Grace', lastName: 'Hopper', email: '', ...overrides };
+	return { firstName: 'Grace', lastName: 'Hopper', email: '', phone: '', ...overrides };
 }
 
 async function addPlayer(overrides: Partial<NewPlayerFields> = {}) {
@@ -33,6 +33,12 @@ describe('adding a Player by hand', () => {
 		});
 	});
 
+	it('stores an optional phone, trimmed', async () => {
+		const player = await addPlayer({ phone: ' 406-555-0101 ' });
+
+		expect(player.phone).toBe('406-555-0101');
+	});
+
 	it('stores an optional email trimmed and lowercased', async () => {
 		const player = await addPlayer({ email: ' Grace@Example.COM ' });
 
@@ -45,8 +51,8 @@ describe('adding a Player by hand', () => {
 		expect(result).toEqual({ ok: false, errors: { email: 'Enter a valid email address, or leave it blank.' } });
 	});
 
-	it('refuses an email another Player already has, so a regular does not become a duplicate', async () => {
-		await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
+	it('refuses an email another Player already has, naming them so the Admin can find them', async () => {
+		const ada = await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
 
 		const result = await createCardRoom(env.DB).addPlayer(
 			newPlayer({ firstName: 'Ada', lastName: 'King', email: 'ADA@example.com' }),
@@ -55,14 +61,42 @@ describe('adding a Player by hand', () => {
 
 		expect(result).toEqual({
 			ok: false,
-			errors: { email: 'Ada Lovelace already has this email. Pick them from the search instead.' }
+			errors: { email: 'Ada Lovelace already has this email. Pick them from the search instead.' },
+			clashes: { email: ada }
 		});
 	});
 
-	it('allows two Players with the same name, since only an email identifies a Player', async () => {
-		await addPlayer();
+	it('refuses a name another Player already has, ignoring case and surrounding spaces', async () => {
+		const nick = await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
 
-		const result = await createCardRoom(env.DB).addPlayer(newPlayer(), now);
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: 'nick  ', lastName: ' SMITH' }), now);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				lastName:
+					"There's already a Player named Nick Smith. Add a last name or initial, or pick them from the search."
+			},
+			clashes: { lastName: nick }
+		});
+		expect(await createCardRoom(env.DB).listPlayers('nick')).toHaveLength(1);
+	});
+
+	it('refuses a duplicate name even when the new Player has an email of their own', async () => {
+		await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
+
+		const result = await createCardRoom(env.DB).addPlayer(
+			newPlayer({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com' }),
+			now
+		);
+
+		expect(result).toMatchObject({ ok: false, clashes: { lastName: { firstName: 'Nick', lastName: 'Smith' } } });
+	});
+
+	it('allows the same first name with a different last name or initial', async () => {
+		await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
+
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: 'Nick', lastName: 'S' }), now);
 
 		expect(result.ok).toBe(true);
 	});
@@ -163,7 +197,7 @@ describe('editing a Player', () => {
 
 	it("refuses an email another Player already has, and explains who has it", async () => {
 		const room = createCardRoom(env.DB);
-		await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
+		const ada = await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
 		const grace = await addPlayer({ email: 'grace@navy.mil' });
 
 		const result = await room.updatePlayer(grace.id, details({ email: 'ADA@example.com' }));
@@ -172,7 +206,8 @@ describe('editing a Player', () => {
 			ok: false,
 			errors: {
 				email: 'Ada Lovelace already has this email. If they are the same person, merge the two Players instead.'
-			}
+			},
+			clashes: { email: ada }
 		});
 		expect((await room.getPlayer(grace.id))?.email).toBe('grace@navy.mil');
 	});
@@ -183,6 +218,62 @@ describe('editing a Player', () => {
 		const result = await createCardRoom(env.DB).updatePlayer(player.id, details({ firstName: 'Amazing', email: 'grace@navy.mil' }));
 
 		expect(result).toMatchObject({ ok: true, player: { firstName: 'Amazing', email: 'grace@navy.mil' } });
+	});
+
+	it('refuses renaming a Player to a name another Player already has, ignoring case and spaces', async () => {
+		const room = createCardRoom(env.DB);
+		const nick = await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
+		const other = await addPlayer({ firstName: 'Nick', lastName: 'S' });
+
+		const result = await room.updatePlayer(other.id, details({ firstName: ' NICK', lastName: 'smith ' }));
+
+		expect(result).toEqual({
+			ok: false,
+			errors: {
+				lastName:
+					"There's already a Player named Nick Smith. Add a last name or initial, or pick them from the search."
+			},
+			clashes: { lastName: nick }
+		});
+		expect((await room.getPlayer(other.id))?.lastName).toBe('S');
+	});
+
+	it("lets a Player keep their own name, or change only its case", async () => {
+		const room = createCardRoom(env.DB);
+		const player = await addPlayer({ firstName: 'nick', lastName: 'smith' });
+
+		const result = await room.updatePlayer(player.id, details({ firstName: 'Nick', lastName: 'Smith' }));
+
+		expect(result).toMatchObject({ ok: true, player: { firstName: 'Nick', lastName: 'Smith' } });
+	});
+
+	it('does not check the name when it is unchanged, so a duplicate from online registration can still be edited', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await room.createTournament(
+			{
+				name: 'Test', startsAt: '2026-12-30T19:00', registrationDeadline: '', buyIn: '60', rebuyPrice: '',
+				rebuyChips: '', rebuyPeriod: '', addOnPrice: '', addOnChips: '', dealerAppreciationPrice: '',
+				dealerAppreciationChips: '', dealerAppreciationWithRebuys: false, startingChips: '20000', notes: '',
+				seatLimit: '40', showRegistrantNames: false, countsTowardLeaderboard: true
+			},
+			now
+		);
+		if (!tournament.ok) throw new Error('expected a draft');
+		await room.publishTournament(tournament.tournament.id);
+		await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
+		await room.register(
+			tournament.tournament.id,
+			{ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '' },
+			now
+		);
+		const [, online] = await room.listPlayers('nick smith');
+
+		const result = await room.updatePlayer(
+			online.id,
+			details({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '406-555-0101' })
+		);
+
+		expect(result).toMatchObject({ ok: true, player: { phone: '406-555-0101' } });
 	});
 
 	it('reports a Player who does not exist', async () => {

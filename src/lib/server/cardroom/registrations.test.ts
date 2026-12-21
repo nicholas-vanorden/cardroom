@@ -348,3 +348,28 @@ describe('registration closed', () => {
 		expect(await room.register(999, player(), beforeDeadline)).toEqual({ outcome: 'closed' });
 	});
 });
+
+describe('registering online with a name another Player has', () => {
+	it('is never refused, and creates a separate Player for the new email', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: '' }, created);
+
+		const result = await room.register(tournament.id, player({ firstName: ' ADA ', lastName: 'lovelace' }), beforeDeadline);
+
+		expect(result).toEqual({ outcome: 'confirmed' });
+		expect(await room.listPlayers('lovelace')).toHaveLength(2);
+	});
+
+	it('is not refused when it renames the Player an email belongs to', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: '' }, created);
+		await room.addPlayer({ firstName: 'Ada', lastName: 'L', email: 'ada@example.com' }, created);
+
+		const result = await room.register(tournament.id, player(), beforeDeadline);
+
+		expect(result).toEqual({ outcome: 'confirmed' });
+		expect((await room.searchPlayers('ada@example.com'))[0].lastName).toBe('Lovelace');
+	});
+});

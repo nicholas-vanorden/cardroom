@@ -3,6 +3,7 @@ import { cardRoom } from './card-room.ts';
 import type {
 	AdminRegistrant,
 	Player,
+	PlayerClashes,
 	PlayerErrors,
 	RegistrationFields,
 	RegistrationStatus
@@ -72,7 +73,8 @@ export async function addRegistrationAction({ params, request }: RequestEvent<{ 
 		case 'invalid': {
 			const values: RegistrationFields = 'playerId' in registrant ? emptyFields : registrant;
 			const errors: PlayerErrors = result.errors;
-			return fail(400, { newRegistrant: { values, errors } });
+			const clashes: PlayerClashes = result.clashes ?? {};
+			return fail(400, { newRegistrant: { values, errors, clashes } });
 		}
 		case 'closed':
 			return fail(400, { registrations: errorMessage('Registrations can only be added to a Published Tournament.') });

@@ -1,5 +1,14 @@
 import { cancellationStatements } from './cancellations.ts';
-import { parseDetails, toPlayer, type Player, type PlayerErrors, type PlayerRow } from './players.ts';
+import {
+	findNamesake,
+	nameTaken,
+	parseDetails,
+	toPlayer,
+	type Player,
+	type PlayerClashes,
+	type PlayerErrors,
+	type PlayerRow
+} from './players.ts';
 import {
 	CONFIRMED_COUNT,
 	newCancelToken,
@@ -29,7 +38,8 @@ export type AddRegistrationResult =
 	| { outcome: 'closed' }
 	/** The picked Player doesn't exist, for example because they were merged away. */
 	| { outcome: 'player not found' }
-	| { outcome: 'invalid'; errors: PlayerErrors };
+	/** `clashes` names the other Player whose name was entered, for a hand-entered Player. */
+	| { outcome: 'invalid'; errors: PlayerErrors; clashes?: PlayerClashes };
 
 export type RemoveRegistrationResult =
 	/**
@@ -57,6 +67,7 @@ export function adminRegistrationOperations(db: D1Database) {
 	 * The Player a Registration is for: the picked one, or the one entered by hand. An entered
 	 * email is matched as online Registration matches it: a Player who already has it is used,
 	 * with their name updated to what was entered, and their phone too unless it was left blank.
+	 * Refused when that creates a Player with, or renames one to, another Player's name.
 	 */
 	async function resolvePlayer(
 		registrant: AdminRegistrant,
@@ -73,6 +84,14 @@ export function adminRegistrationOperations(db: D1Database) {
 		const parsed = parseDetails(registrant);
 		if (!parsed.ok) return { ok: false, result: { outcome: 'invalid', errors: parsed.errors } };
 		const { firstName, lastName, email, phone } = parsed.details;
+
+		const owner =
+			email === null
+				? null
+				: await db.prepare(`SELECT id FROM players WHERE email = ?`).bind(email).first<{ id: number }>();
+		const namesake = await findNamesake(db, parsed.details, owner?.id ?? null);
+		if (namesake) return { ok: false, result: { outcome: 'invalid', ...nameTaken(namesake) } };
+
 		const row = await db
 			.prepare(
 				`INSERT INTO players (first_name, last_name, email, phone, created_at) VALUES (?, ?, ?, ?, ?)

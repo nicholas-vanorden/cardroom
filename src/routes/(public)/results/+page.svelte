@@ -13,12 +13,12 @@
 <h1>Results</h1>
 
 {#if data.results.length === 0}
-	<p>No Results have been posted yet. Check back after the next tournament.</p>
+	<p class="message notice">No Results have been posted yet. Check back after the next tournament.</p>
 {:else}
 	<ul class="results">
 		{#each data.results as result (result.tournamentId)}
 			<li>
-				<a href="/results/{result.tournamentId}">
+				<a class="card" href="/results/{result.tournamentId}">
 					<span class="name">{result.name}</span>
 					<span class="when">{formatCardRoomTime(result.startsAt)}</span>
 				</a>
@@ -29,29 +29,52 @@
 
 <style>
 	.results {
-		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 24px;
+		margin: 0;
 		padding: 0;
-		display: grid;
-		gap: 0.75rem;
+		list-style: none;
 	}
+
 	.results a {
-		display: grid;
-		gap: 0.15rem;
-		padding: 1rem;
-		border: 1px solid #d4d4d8;
-		border-radius: 0.5rem;
-		background: var(--color-surface);
-		color: inherit;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		height: 100%;
 		text-decoration: none;
 	}
+
 	.results a:hover {
-		border-color: #14532d;
+		border-color: var(--color-gold);
+		color: var(--color-text);
 	}
+
 	.name {
-		font-weight: 600;
-		font-size: 1.1rem;
+		font-family: var(--font-display);
+		font-size: 29px;
+		font-weight: 700;
+		line-height: 1.1;
+		overflow-wrap: anywhere;
 	}
+
 	.when {
-		color: #52525b;
+		color: var(--color-gold);
+		font-size: 18px;
+		font-weight: 600;
+		line-height: 1.35;
+	}
+
+	@media (max-width: 900px) {
+		.results {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 16px;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.name {
+			font-size: 25px;
+		}
 	}
 </style>

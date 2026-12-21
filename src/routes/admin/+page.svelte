@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { formatCardRoomTime } from '#lib/time.ts';
 	import type { PageProps } from './$types';
@@ -7,7 +8,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · Tournaments</title>
+	<title>{pageTitle('Admin · Tournaments')}</title>
 </svelte:head>
 
 <div class="heading">

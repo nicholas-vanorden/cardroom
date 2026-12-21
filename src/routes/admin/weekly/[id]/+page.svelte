@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import WeeklyTournamentForm from '#lib/components/WeeklyTournamentForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -13,7 +14,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · {data.weekly.name}</title>
+	<title>{pageTitle(`Admin · ${data.weekly.name}`)}</title>
 </svelte:head>
 
 <h1>{data.weekly.name}{#if data.weekly.retired} <small class="retired">Retired</small>{/if}</h1>

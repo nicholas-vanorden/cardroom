@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import WeeklyResultForm from '#lib/components/WeeklyResultForm.svelte';
 	import type { PageProps } from './$types';
 
@@ -6,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · Post a Weekly Result</title>
+	<title>{pageTitle('Admin · Post a Weekly Result')}</title>
 </svelte:head>
 
 <p><a href="/admin/weekly">← Weekly</a></p>

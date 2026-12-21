@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import type { Player, PlayerFields } from '#lib/server/cardroom/index.ts';
 	import type { PageProps } from './$types';
 
@@ -22,7 +23,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · {fullName(data.player)}</title>
+	<title>{pageTitle(`Admin · ${fullName(data.player)}`)}</title>
 </svelte:head>
 
 <p><a href="/admin/players">All Players</a></p>

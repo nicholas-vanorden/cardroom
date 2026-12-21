@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import { DAYS_OF_WEEK, formatCalendarDate, formatWallClockTime } from '#lib/weekly.ts';
 	import type { PageProps } from './$types';
 
@@ -17,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · Weekly Tournaments</title>
+	<title>{pageTitle('Admin · Weekly Tournaments')}</title>
 </svelte:head>
 
 {#if data.removal?.removed === 'retired'}

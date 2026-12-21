@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pageTitle } from '#lib/brand.ts';
 	import AdminRegistrations from '#lib/components/AdminRegistrations.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import TournamentDetails from '#lib/components/TournamentDetails.svelte';
@@ -17,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · {tournament.name}</title>
+	<title>{pageTitle(`Admin · ${tournament.name}`)}</title>
 </svelte:head>
 
 <h1>{tournament.name} <StatusBadge status={tournament.status} /></h1>

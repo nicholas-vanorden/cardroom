@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { pageTitle } from '#lib/brand.ts';
 	import PlayerPicker from '#lib/components/PlayerPicker.svelte';
 	import type { EntryErrors, Player, ResultSheetRow } from '#lib/server/cardroom/index.ts';
 	import { dollarsInput, formatDollars } from '#lib/money.ts';
@@ -63,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>Admin · Results · {tournament.name}</title>
+	<title>{pageTitle(`Admin · Results · ${tournament.name}`)}</title>
 </svelte:head>
 
 <p><a href="/admin/tournaments/{tournament.id}">← {tournament.name}</a></p>

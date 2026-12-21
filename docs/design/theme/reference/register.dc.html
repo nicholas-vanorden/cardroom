@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Register, desktop</title>
+<link rel="stylesheet" href="./vendor/google-fonts/fonts.css">
+<script src="./vendor/open-from-disk.js" data-key="921ee1d2-f253-42c2-a952-a0fc85db3318" data-page="Register.dc.html" onerror="if(location.protocol==='file:')document.addEventListener('DOMContentLoaded',function(){document.body.textContent='This page needs the files beside it. Extract the whole .zip file first, then open the page from the extracted folder.'})"></script>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&amp;family=Rokkitt:wght@700;800&amp;display=swap">
+<style>
+body{margin:0;background:#0B0909}
+a{color:#F7EFE4}a:hover{color:#F7B04A}
+a:focus-visible,select:focus-visible{outline:3px solid #F7B04A;outline-offset:3px}
+.suits{background:linear-gradient(rgba(11,9,9,.5),rgba(11,9,9,.5)),url(./../images/black-suits-tile.png) 0 0/138px auto #0B0909}
+.felt{background:url(./../images/red-suits-tile.png) 50% 50%/340px auto #4A0B10}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:0 32px;min-height:76px}
+.nav{display:flex;gap:28px}
+.navlink{display:flex;align-items:center;min-height:44px;font-size:17px;font-weight:500;text-decoration:none;border-bottom:3px solid transparent;border-top:3px solid transparent;white-space:nowrap}
+.navlink[aria-current]{border-bottom-color:#FF2A2F;font-weight:600}
+.hero{height:280px}
+.wrap{padding:56px 32px 72px}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.game{padding:28px;gap:28px}.suit{width:88px;height:88px}
+.seat{padding:26px 32px;gap:20px 32px}.h1{font-size:60px}
+.board th,.board td{padding:15px 20px}.board tbody tr:last-child>*{border-bottom:0!important}
+@media(max-width:900px){.games{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.bar{flex-direction:column;align-items:stretch;padding:8px 16px 0}.nav{gap:4px;justify-content:space-between}.navlink{font-size:14.500px}.hero{height:170px}.fade{display:none}.wrap{padding:36px 16px 48px}.h1{font-size:42px}.game{padding:20px 18px;gap:20px;align-items:flex-start!important}.suit{width:56px;height:56px}.seat{padding:22px 18px}.seat a{flex:1}.btns{flex:1 1 100%!important}.pick{flex-direction:column;align-items:stretch!important;gap:6px!important;width:100%}.board{font-size:16px!important}.board th,.board td{padding:13px 5px}.board thead th{font-size:14px}.board tr>:first-child{padding-left:12px}.board tr>:last-child{padding-right:12px}}
+.rgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:start}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dl{display:grid;grid-template-columns:200px minmax(0,1fr);margin:0}
+.dl dt,.dl dd{margin:0;padding:13px 0;border-bottom:1px solid #332A2A}
+.dl dt:last-of-type,.dl dd:last-of-type{border-bottom:0}
+.fld{width:100%;box-sizing:border-box;min-height:48px;padding:0 14px;border-radius:8px;border:1px solid #8A7A72;background:#0B0909;color:#F7EFE4;font:inherit;font-size:17px}
+.fld:focus-visible,.go:focus-visible{outline:3px solid #F7B04A;outline-offset:2px}
+.go:hover{background:#FF2A2F}
+@media(max-width:900px){.rgrid{grid-template-columns:minmax(0,1fr);gap:24px}.left{display:contents!important}.stats{order:1}.formcard{order:2}.dl{order:3}.desc{order:4}.reglist{order:5}}
+@media(max-width:640px){.stats{gap:8px}.stat{padding:12px 10px!important}.statv{font-size:24px!important}.stat>span:first-child{font-size:13.500px!important;white-space:nowrap}.dl{grid-template-columns:minmax(0,1fr)}.dl dt{padding:12px 0 2px;border-bottom:0}.dl dd{padding:0 0 12px}.names{grid-template-columns:minmax(0,1fr)!important}.formcard{padding:22px 18px!important}}
+</style>
+</helmet>
+<div style="font-family: Barlow, 'Segoe UI', sans-serif; color: #F7EFE4; background: #0B0909">
+<header class="bar" style="background: #0B0909">
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 44px; text-decoration: none; font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 25px"><img src="./../images/93-badge-transparent.png" alt="" style="height: 52px; width: auto; display: block"><span>93 Poker Room</span></a>
+<nav class="nav" aria-label="Main">
+<a href="#" class="navlink" aria-current="page">Schedule</a>
+<a href="#weekly" class="navlink">Weekly Tournaments</a>
+<a href="#" class="navlink">Results</a>
+<a href="#leaderboard" class="navlink">Leaderboard</a>
+</nav>
+</header>
+<main class="suits">
+<div class="wrap" style="max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<a href="#" style="align-self: flex-start; display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 17px; font-weight: 600; color: #F7B04A; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>Schedule</a>
+<h1 class="h1" style="margin: 0; font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; line-height: 1; letter-spacing: -0.01em">2027 Kickoff</h1>
+<p style="margin: 0; font-size: 19px; font-weight: 600; line-height: 1.4; color: #F7B04A">Sat, Jan 30, 2027 · 12:00 PM MST</p>
+</div>
+<div class="rgrid">
+<div class="left" style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+<div class="stats">
+<div class="stat" style="display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: #151213; border: 1px solid #3B3030; border-radius: 12px">
+<span style="font-size: 15px; font-weight: 600; color: #CBBFB3">Buy-in</span>
+<span class="statv" style="font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 30px; line-height: 1; color: #F7EFE4">$200</span>
+</div>
+<div class="stat" style="display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: #151213; border: 1px solid #3B3030; border-radius: 12px">
+<span style="font-size: 15px; font-weight: 600; color: #CBBFB3">Starting chips</span>
+<span class="statv" style="font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 30px; line-height: 1; color: #F7EFE4">20,000</span>
+</div>
+<div class="stat" style="display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: #151213; border: 1px solid #3B3030; border-radius: 12px">
+<span style="font-size: 15px; font-weight: 600; color: #CBBFB3">Seats</span>
+<span class="statv" style="font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 30px; line-height: 1; color: #F7EFE4">50</span>
+</div>
+</div>
+<dl class="dl" style="padding: 4px 22px; background: #151213; border: 1px solid #3B3030; border-radius: 12px; font-size: 17px; line-height: 1.45">
+<dt style="font-weight: 600; color: #CBBFB3">Starts</dt>
+<dd style="color: #F7EFE4">Sat, Jan 30, 2027, 12:00 PM MST</dd>
+<dt style="font-weight: 600; color: #CBBFB3">Online registration closes</dt>
+<dd style="color: #F7EFE4">Sat, Jan 30, 2027, 12:00 AM MST</dd>
+<dt style="font-weight: 600; color: #CBBFB3">Rebuys</dt>
+<dd style="color: #F7EFE4">$200 for 20,000 chips</dd>
+<dt style="font-weight: 600; color: #CBBFB3">Add-on</dt>
+<dd style="color: #F7EFE4">None</dd>
+<dt style="font-weight: 600; color: #CBBFB3">Dealer Appreciation</dt>
+<dd style="color: #F7EFE4">$20 for 5,000 chips, with the Buy-in and with each Rebuy. Optional; it goes to the dealers.</dd>
+</dl>
+<p class="desc" style="margin: 0; font-size: 17px; line-height: 1.6; color: #D6CABE">Tool is an American rock band formed in Los Angeles in 1990. The group consists of vocalist Maynard James Keenan, guitarist Adam Jones, drummer Danny Carey and bassist Justin Chancellor, who replaced founding member Paul D'Amour in 1995. Tool has won four Grammy Awards,[1] performed worldwide tours, and produced albums topping charts in several countries.</p>
+<section class="reglist" style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 32px; line-height: 1.1">Registered</h2>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; background: #151213; border: 1px solid #3B3030; border-radius: 12px">
+<li style="display: flex; align-items: center; gap: 14px; padding: 14px 20px; font-size: 17px; font-weight: 600"><span style="font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 20px; color: #F7B04A; min-width: 20px">1</span>Nick V</li>
+</ol>
+</section>
+</div>
+<section class="felt formcard" aria-labelledby="regh" style="display: flex; flex-direction: column; gap: 22px; padding: 28px; border: 1px solid #8C1A20; border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,0.5)">
+<h2 id="regh" style="margin: 0; font-family: Rokkitt, Rockwell, Georgia, serif; font-weight: 800; font-size: 34px; line-height: 1.1; color: #FFF6EA">Register</h2>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; background: rgba(11,9,9,0.55); border-radius: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 16px; color: #E6D9CC">
+<span><b style="font-size: 18px; color: #FFF6EA">1</b> registered</span>
+<span><b style="font-size: 18px; color: #F7B04A">49</b> seats left</span>
+<span><b style="font-size: 18px; color: #FFF6EA">0</b> on the waitlist</span>
+</div>
+<div role="img" aria-label="1 of 50 seats taken" style="height: 8px; border-radius: 4px; background: #3B3030; overflow: hidden"><div style="width: 2%; min-width: 8px; height: 100%; border-radius: 4px; background: #F7B04A"></div></div>
+</div>
+<form style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div class="names" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="first" style="font-size: 16px; font-weight: 600; color: #F7EFE4">First name</label>
+<input id="first" class="fld" type="text" autocomplete="given-name" required="">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="last" style="font-size: 16px; font-weight: 600; color: #F7EFE4">Last name</label>
+<input id="last" class="fld" type="text" autocomplete="family-name" required="">
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="email" style="font-size: 16px; font-weight: 600; color: #F7EFE4">Email</label>
+<input id="email" class="fld" type="email" autocomplete="email" required="">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<label for="phone" style="font-size: 16px; font-weight: 600; color: #F7EFE4">Phone <span style="font-weight: 400; color: #CBBFB3">(optional)</span></label>
+<input id="phone" class="fld" type="tel" autocomplete="tel">
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #E6D9CC">Your name may appear on this tournament's public registration list and in its results.</p>
+<button type="submit" class="go" style="min-height: 52px; border: 0; border-radius: 8px; background: #E01B22; color: #FFFFFF; font: inherit; font-size: 19px; font-weight: 700; cursor: pointer">Register</button>
+</form>
+</section>
+</div>
+</div>
+</main>
+<footer style="background: #0B0909; border-top: 1px solid #3B3030; padding: 28px 24px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 18px">
+<img src="./../images/93-badge-transparent.png" alt="93 Poker Room" style="height: 92px; width: auto; display: block">
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #CBBFB3">66161 Hwy 37<br>Eureka, MT</p>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1217}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

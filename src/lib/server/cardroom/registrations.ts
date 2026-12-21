@@ -147,6 +147,15 @@ export function registrationOperations(db: D1Database) {
 	return {
 		isRegistrationOpen,
 
+		/** Whether online Registration is open for any Tournament at `now`. */
+		async hasOpenRegistration(now: Date): Promise<boolean> {
+			const row = await db
+				.prepare(`SELECT 1 FROM tournaments t WHERE ${REGISTRATION_OPEN} LIMIT 1`)
+				.bind(now.toISOString())
+				.first();
+			return row !== null;
+		},
+
 		/** Registers a Player online for a Published Tournament. */
 		async register(tournamentId: number, fields: RegistrationFields, now: Date): Promise<RegisterResult> {
 			const at = now.toISOString();

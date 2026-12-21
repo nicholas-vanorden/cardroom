@@ -16,7 +16,7 @@
 	<main class="suits">
 		<div class="content">
 			<ErrorMessage>
-				<a class="button" href="/">Go to the Schedule</a>
+				<a class="button" href="/schedule">Go to the Schedule</a>
 				{#if page.status === 404}
 					<a class="button cream-outline" href="/weekly-tournaments">Weekly Tournaments</a>
 				{/if}

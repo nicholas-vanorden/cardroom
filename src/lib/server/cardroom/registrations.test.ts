@@ -348,3 +348,52 @@ describe('registration closed', () => {
 		expect(await room.register(999, player(), beforeDeadline)).toEqual({ outcome: 'closed' });
 	});
 });
+
+describe('whether any Tournament is taking online Registrations', () => {
+	/** Noon MST on Dec 17, the Registration Deadline used below. */
+	const atDeadline = new Date('2026-12-17T19:00:00Z');
+
+	it('is true for a Published Tournament before its Registration Deadline', async () => {
+		const room = createCardRoom(env.DB);
+		await createPublished({ registrationDeadline: '2026-12-17T12:00' });
+
+		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(true);
+	});
+
+	it('is false from the Registration Deadline on', async () => {
+		const room = createCardRoom(env.DB);
+		await createPublished({ registrationDeadline: '2026-12-17T12:00' });
+
+		expect(await room.hasOpenRegistration(atDeadline)).toBe(false);
+	});
+
+	it('is false for a Draft', async () => {
+		const room = createCardRoom(env.DB);
+		await createDraft();
+
+		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(false);
+	});
+
+	it('is false for a Cancelled Tournament', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await room.cancelTournament(tournament.id, beforeDeadline);
+
+		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(false);
+	});
+
+	it('is false when there are no Tournaments', async () => {
+		const room = createCardRoom(env.DB);
+
+		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(false);
+	});
+
+	it('is true when any one of several Tournaments is open', async () => {
+		const room = createCardRoom(env.DB);
+		await createDraft();
+		await createPublished({ startsAt: '2026-12-03T19:00' });
+		await createPublished({ registrationDeadline: '2026-12-17T12:00' });
+
+		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(true);
+	});
+});

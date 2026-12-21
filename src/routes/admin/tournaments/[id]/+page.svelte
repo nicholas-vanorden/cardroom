@@ -56,6 +56,14 @@
 	<p><a href="/admin/tournaments/{tournament.id}/edit">Edit this Tournament</a></p>
 {/if}
 
+{#if tournament.status === 'published'}
+	<p>
+		<a class="button cream-outline" href="/admin/tournaments/{tournament.id}/flyer" target="_blank">
+			Flyer<span class="visually-hidden"> (opens in a new tab)</span>
+		</a>
+	</p>
+{/if}
+
 <TournamentDetails {tournament} />
 
 <h2>Settings</h2>

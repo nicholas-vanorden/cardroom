@@ -1,7 +1,7 @@
 import { adminRegistrationOperations } from './admin-registrations.ts';
 import { cancellationOperations } from './cancellations.ts';
 import { leaderboardOperations } from './leaderboard.ts';
-import { logOperations } from './log.ts';
+import { adminEntry, logOperations, logStatement } from './log.ts';
 import { outboxOperations } from './outbox.ts';
 import { playerMergeOperations } from './player-merge.ts';
 import { playerOperations } from './players.ts';
@@ -209,7 +209,7 @@ export function createCardRoom(db: D1Database) {
 		...weeklyTournaments(db),
 
 		/** Creates a Draft from what an Admin entered, or reports what's wrong with it. */
-		async createTournament(fields: TournamentFields, now: Date): Promise<CreateTournamentResult> {
+		async createTournament(fields: TournamentFields, now: Date, adminEmail: string): Promise<CreateTournamentResult> {
 			const parsed = parseTournamentFields(fields);
 			if (!parsed.ok) return parsed;
 			const columns = { ...tournamentColumnValues(parsed.settings), created_at: now.toISOString() };
@@ -222,17 +222,28 @@ export function createCardRoom(db: D1Database) {
 				)
 				.bind(...Object.values(columns))
 				.first<TournamentRow>();
+			const tournament = toTournament(row!);
+			await logStatement(
+				db,
+				adminEntry(now, adminEmail, `Created Draft '${tournament.name}'`, { tournamentId: tournament.id })
+			).run();
 
-			return { ok: true, tournament: toTournament(row!) };
+			return { ok: true, tournament };
 		},
 
 		/** Publishes a Draft, which puts it on the public schedule. */
-		async publishTournament(id: number): Promise<PublishResult> {
-			const { meta } = await db
-				.prepare(`UPDATE tournaments SET status = 'published' WHERE id = ? AND status = 'draft'`)
+		async publishTournament(id: number, now: Date, adminEmail: string): Promise<PublishResult> {
+			const published = await db
+				.prepare(`UPDATE tournaments SET status = 'published' WHERE id = ? AND status = 'draft' RETURNING name`)
 				.bind(id)
-				.run();
-			if (meta.changes === 1) return { ok: true };
+				.first<{ name: string }>();
+			if (published) {
+				await logStatement(
+					db,
+					adminEntry(now, adminEmail, `Published Tournament '${published.name}'`, { tournamentId: id })
+				).run();
+				return { ok: true };
+			}
 
 			const exists = await db.prepare(`SELECT 1 FROM tournaments WHERE id = ?`).bind(id).first();
 			return { ok: false, error: exists ? 'Only a Draft can be published.' : 'Tournament not found.' };

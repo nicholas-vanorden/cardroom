@@ -1,3 +1,4 @@
+import { actingAdmin } from '#lib/server/acting-admin.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { readPlayerForm } from '#lib/server/player-form.ts';
 import { fail, redirect } from '@sveltejs/kit';
@@ -15,9 +16,9 @@ export const load: PageServerLoad = async ({ url }) => {
 
 export const actions: Actions = {
 	/** Adds a Player the Admin entered, then opens their page. */
-	add: async ({ request }) => {
+	add: async ({ request, locals }) => {
 		const values = readPlayerForm(await request.formData());
-		const result = await cardRoom().addPlayer(values, new Date());
+		const result = await cardRoom().addPlayer(values, new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { values, errors: result.errors, clashes: result.clashes ?? {} });
 		redirect(303, `/admin/players/${result.player.id}`);
 	}

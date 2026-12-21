@@ -10,6 +10,7 @@ import {
 	type RegistrationFields,
 	type TournamentFields
 } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the default Registration Deadline. */
@@ -44,9 +45,9 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const room = createCardRoom(env.DB);
-	const result = await room.createTournament(tournamentFields(overrides), created);
+	const result = await room.createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
-	await room.publishTournament(result.tournament.id);
+	await room.publishTournament(result.tournament.id, new Date(), ADMIN);
 	return result.tournament;
 }
 

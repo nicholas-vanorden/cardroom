@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the Registration Deadline. */
@@ -33,14 +34,14 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 }
 
 async function createDraft(overrides: Partial<TournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created);
+	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
 	return result.tournament;
 }
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const draft = await createDraft(overrides);
-	await createCardRoom(env.DB).publishTournament(draft.id);
+	await createCardRoom(env.DB).publishTournament(draft.id, new Date(), ADMIN);
 	return draft;
 }
 
@@ -96,7 +97,8 @@ describe('editing a Tournament', () => {
 				showRegistrantNames: true,
 				countsTowardLeaderboard: false
 			},
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ ok: true });
@@ -127,7 +129,7 @@ describe('editing a Tournament', () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
 
-		const result = await room.updateTournament(tournament.id, tournamentFields({ notes: 'No food.' }), beforeDeadline);
+		const result = await room.updateTournament(tournament.id, tournamentFields({ notes: 'No food.' }), beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ ok: true });
 		expect(await room.getTournament(tournament.id)).toMatchObject({ status: 'published', notes: 'No food.' });
@@ -140,7 +142,8 @@ describe('editing a Tournament', () => {
 		const result = await room.updateTournament(
 			tournament.id,
 			tournamentFields({ name: 'Renamed', startsAt: '2026-12-17T19:00', registrationDeadline: '2026-12-17T19:30' }),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -157,7 +160,8 @@ describe('editing a Tournament', () => {
 		const result = await room.updateTournament(
 			tournament.id,
 			tournamentFields({ rebuyPrice: '50', rebuyChips: '' }),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ ok: false, errors: { rebuyChips: 'Enter the Rebuy chips too.' } });
@@ -167,16 +171,16 @@ describe('editing a Tournament', () => {
 	it('refuses to edit a Cancelled Tournament', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.cancelTournament(tournament.id, beforeDeadline);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
 
-		const result = await room.updateTournament(tournament.id, tournamentFields({ name: 'Renamed' }), beforeDeadline);
+		const result = await room.updateTournament(tournament.id, tournamentFields({ name: 'Renamed' }), beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ ok: false, error: "A Cancelled Tournament can't be edited." });
 		expect((await room.getTournament(tournament.id))?.name).toBe("Thursday Night Hold'em");
 	});
 
 	it('refuses to edit a Tournament that does not exist', async () => {
-		const result = await createCardRoom(env.DB).updateTournament(999, tournamentFields(), beforeDeadline);
+		const result = await createCardRoom(env.DB).updateTournament(999, tournamentFields(), beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ ok: false, error: 'Tournament not found.' });
 	});
@@ -194,7 +198,8 @@ describe('"tournament changed" emails', () => {
 		await room.updateTournament(
 			tournament.id,
 			tournamentFields({ name: 'Thursday Deepstack', startsAt: '2026-12-17T19:30' }),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		const common = {
@@ -236,9 +241,10 @@ describe('"tournament changed" emails', () => {
 		await room.updateTournament(
 			moved.id,
 			tournamentFields({ name: 'Moved', startsAt: '2026-12-18T19:00', registrationDeadline: '2026-12-18T12:00' }),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
-		await room.updateTournament(repriced.id, tournamentFields({ name: 'Repriced', buyIn: '80' }), beforeDeadline);
+		await room.updateTournament(repriced.id, tournamentFields({ name: 'Repriced', buyIn: '80' }), beforeDeadline, ADMIN);
 
 		const emails = await unsentEmails('tournament changed');
 		expect(emails.map((e) => [e.recipient, e.data])).toEqual([
@@ -279,7 +285,8 @@ describe('"tournament changed" emails', () => {
 				seatLimit: '30',
 				showRegistrantNames: true
 			}),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(await unsentEmails('tournament changed')).toEqual([]);
@@ -289,7 +296,7 @@ describe('"tournament changed" emails', () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft();
 
-		await room.updateTournament(draft.id, tournamentFields({ startsAt: '2026-12-17T20:00', buyIn: '80' }), beforeDeadline);
+		await room.updateTournament(draft.id, tournamentFields({ startsAt: '2026-12-17T20:00', buyIn: '80' }), beforeDeadline, ADMIN);
 
 		expect(await unsentEmails('tournament changed')).toEqual([]);
 	});
@@ -304,7 +311,7 @@ describe('changing the Seat Limit of a Published Tournament', () => {
 		const graceToken = await register(tournament.id, 'Grace'); // waitlisted 2nd
 		await register(tournament.id, 'Linus'); // waitlisted 3rd
 
-		await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '3' }), beforeDeadline);
+		await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '3' }), beforeDeadline, ADMIN);
 
 		expect(await statuses(tournament.id)).toEqual([
 			['Ada', 'confirmed'],
@@ -339,7 +346,7 @@ describe('changing the Seat Limit of a Published Tournament', () => {
 		await register(tournament.id, 'Ada');
 		await register(tournament.id, 'Alan');
 
-		await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '10' }), beforeDeadline);
+		await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '10' }), beforeDeadline, ADMIN);
 
 		expect(await statuses(tournament.id)).toEqual([
 			['Ada', 'confirmed'],
@@ -354,7 +361,7 @@ describe('changing the Seat Limit of a Published Tournament', () => {
 		await register(tournament.id, 'Ada');
 		await register(tournament.id, 'Alan');
 
-		await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '3' }), afterDeadline);
+		await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '3' }), afterDeadline, ADMIN);
 
 		expect(await statuses(tournament.id)).toEqual([
 			['Ada', 'confirmed'],
@@ -370,7 +377,7 @@ describe('changing the Seat Limit of a Published Tournament', () => {
 		await register(tournament.id, 'Alan');
 		await register(tournament.id, 'Grace'); // waitlisted
 
-		const result = await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '1' }), beforeDeadline);
+		const result = await room.updateTournament(tournament.id, tournamentFields({ seatLimit: '1' }), beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ ok: true });
 		expect(await statuses(tournament.id)).toEqual([

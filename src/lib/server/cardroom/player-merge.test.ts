@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type EntryFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, before every Registration Deadline in these tests. */
@@ -33,15 +34,15 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const room = createCardRoom(env.DB);
-	const draft = await room.createTournament(tournamentFields(overrides), created);
+	const draft = await room.createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!draft.ok) throw new Error(`expected a draft, got ${JSON.stringify(draft.errors)}`);
-	await room.publishTournament(draft.tournament.id);
+	await room.publishTournament(draft.tournament.id, new Date(), ADMIN);
 	return draft.tournament.id;
 }
 
 /** Adds a Player by hand and returns their ID. */
 async function addPlayer(firstName: string, lastName: string, email = '') {
-	const added = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email }, created);
+	const added = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email }, created, ADMIN);
 	if (!added.ok) throw new Error(`expected a Player, got ${JSON.stringify(added.errors)}`);
 	return added.player.id;
 }
@@ -81,7 +82,7 @@ function entry(playerId: number, place = '', payout = ''): EntryFields {
 }
 
 async function postResults(tournamentId: number, entries: EntryFields[]) {
-	const saved = await createCardRoom(env.DB).saveResults(tournamentId, entries, later);
+	const saved = await createCardRoom(env.DB).saveResults(tournamentId, entries, later, ADMIN);
 	if (!saved.ok) throw new Error(`expected Results to save, got ${JSON.stringify(saved)}`);
 }
 
@@ -99,7 +100,7 @@ async function entrants(tournamentId: number) {
 
 /** Adds a Weekly Tournament and returns its ID. */
 async function addWeeklyTournament(name: string) {
-	const added = await createCardRoom(env.DB).addWeeklyTournament({ name, dayOfWeek: '0', startTime: '12:00', note: '' });
+	const added = await createCardRoom(env.DB).addWeeklyTournament({ name, dayOfWeek: '0', startTime: '12:00', note: '' }, new Date(), ADMIN);
 	if (!added.ok) throw new Error(`expected a Weekly Tournament, got ${JSON.stringify(added)}`);
 	return added.weeklyTournament.id;
 }
@@ -109,7 +110,8 @@ async function postWeeklyResult(weeklyTournamentId: number, date: string, player
 	const posted = await createCardRoom(env.DB).saveWeeklyResult(
 		null,
 		{ weeklyTournamentId: String(weeklyTournamentId), date, players: players.map(([playerId, place]) => ({ playerId, place })) },
-		later
+		later,
+		ADMIN
 	);
 	if (!posted.ok) throw new Error(`expected a Weekly Result, got ${JSON.stringify(posted)}`);
 	return posted.id;
@@ -133,7 +135,7 @@ describe('merging a duplicate Player into a surviving Player', () => {
 		const played = await createPublished({ startsAt: '2026-12-03T19:00' });
 		await postResults(played, [entry(duplicate, '1', '500'), entry(other, '2', '300')]);
 
-		const result = await room.mergePlayers(duplicate, survivor);
+		const result = await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(result).toEqual({ ok: true });
 		expect(await lineup(upcoming)).toEqual([
@@ -154,7 +156,7 @@ describe('merging a duplicate Player into a surviving Player', () => {
 		expect(cancelled).toEqual({ outcome: 'cancelled' });
 		await register(upcoming, 'ada@example.com', 'Ada', 'Lovelace');
 
-		const result = await room.mergePlayers(duplicate, survivor);
+		const result = await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(result).toEqual({ ok: true });
 		expect(await lineup(upcoming)).toEqual([[survivor, 'confirmed']]);
@@ -168,7 +170,7 @@ describe('merging a duplicate Player into a surviving Player', () => {
 		const first = await postWeeklyResult(sunday, '2026-12-06', [[duplicate, '1'], [alan, '']]);
 		const second = await postWeeklyResult(sunday, '2026-12-13', [[alan, '1'], [duplicate, '']]);
 
-		const result = await room.mergePlayers(duplicate, survivor);
+		const result = await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(result).toEqual({ ok: true });
 		expect(await weeklyPlayers(first)).toEqual([[survivor, 1], [alan, null]]);
@@ -183,9 +185,9 @@ describe("the survivor's details", () => {
 		const room = createCardRoom(env.DB);
 		const survivor = await addPlayer('Ada', 'Lovelace'); // a walk-in, with no email
 		const duplicate = await addPlayer('Ada', 'King', 'countess@example.com');
-		await room.updatePlayer(duplicate, { firstName: 'Ada', lastName: 'King', email: 'countess@example.com', phone: '406-555-0101' });
+		await room.updatePlayer(duplicate, { firstName: 'Ada', lastName: 'King', email: 'countess@example.com', phone: '406-555-0101' }, new Date(), ADMIN);
 
-		await room.mergePlayers(duplicate, survivor);
+		await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(await room.getPlayer(survivor)).toEqual({
 			id: survivor,
@@ -205,7 +207,7 @@ describe('refusing a merge', () => {
 		const played = await createPublished({ name: 'Friday Freezeout' });
 		await postResults(played, [entry(survivor, '1', '500'), entry(duplicate)]);
 
-		const result = await room.mergePlayers(duplicate, survivor);
+		const result = await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -224,7 +226,7 @@ describe('refusing a merge', () => {
 		await register(upcoming, 'ada@example.com', 'Ada', 'Lovelace');
 		await register(upcoming, 'countess@example.com', 'Ada', 'King'); // waitlisted
 
-		const result = await room.mergePlayers(duplicate, survivor);
+		const result = await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -245,7 +247,7 @@ describe('refusing a merge', () => {
 		const elsewhere = await postWeeklyResult(sunday, '2026-12-06', [[duplicate, '2']]);
 		const shared = await postWeeklyResult(sunday, '2026-12-13', [[survivor, '1'], [duplicate, '']]);
 
-		const result = await room.mergePlayers(duplicate, survivor);
+		const result = await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -260,7 +262,7 @@ describe('refusing a merge', () => {
 	it('refuses to merge a Player into themselves', async () => {
 		const ada = await addPlayer('Ada', 'Lovelace');
 
-		expect(await createCardRoom(env.DB).mergePlayers(ada, ada)).toEqual({
+		expect(await createCardRoom(env.DB).mergePlayers(ada, ada, new Date(), ADMIN)).toEqual({
 			ok: false,
 			error: 'Choose a different Player to merge into.'
 		});
@@ -269,8 +271,8 @@ describe('refusing a merge', () => {
 	it('reports a Player who does not exist', async () => {
 		const ada = await addPlayer('Ada', 'Lovelace');
 
-		expect(await createCardRoom(env.DB).mergePlayers(999, ada)).toEqual({ ok: false, error: 'Player not found.' });
-		expect(await createCardRoom(env.DB).mergePlayers(ada, 999)).toEqual({ ok: false, error: 'Player not found.' });
+		expect(await createCardRoom(env.DB).mergePlayers(999, ada, new Date(), ADMIN)).toEqual({ ok: false, error: 'Player not found.' });
+		expect(await createCardRoom(env.DB).mergePlayers(ada, 999, new Date(), ADMIN)).toEqual({ ok: false, error: 'Player not found.' });
 	});
 });
 
@@ -296,7 +298,7 @@ describe('after a merge', () => {
 			[3, 'Ada Lovelace', 25000, 1, '2nd']
 		]);
 
-		await room.mergePlayers(duplicate, survivor);
+		await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect(await rows()).toEqual([
 			[1, 'Ada Lovelace', 75000, 2, '1st'],
@@ -320,7 +322,7 @@ describe('after a merge', () => {
 			['3', 'Ada Lovelace', 8, 1, 1, 0]
 		]);
 
-		expect(await room.mergePlayers(duplicate, survivor)).toEqual({ ok: true });
+		expect(await room.mergePlayers(duplicate, survivor, new Date(), ADMIN)).toEqual({ ok: true });
 
 		expect(await rows()).toEqual([
 			['T-1', 'Ada Lovelace', 19, 2, 2, 1],
@@ -335,7 +337,7 @@ describe('after a merge', () => {
 		const played = await createPublished();
 		await postResults(played, [entry(duplicate, '1', '500')]);
 
-		await room.mergePlayers(duplicate, survivor);
+		await room.mergePlayers(duplicate, survivor, new Date(), ADMIN);
 
 		expect((await room.getPublicResult(played))?.cashes.map((c) => c.playerName)).toEqual(['Ada Lovelace']);
 	});

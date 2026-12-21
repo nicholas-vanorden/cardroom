@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type NewLogEntry } from './index.ts';
-import { logStatement } from './log.ts';
+import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
 
 const room = () => createCardRoom(env.DB);
 
@@ -69,6 +69,32 @@ describe('record', () => {
 		await env.DB.batch([logStatement(env.DB, entry({ message: 'Batched.' }))]);
 
 		expect(messages(await room().listLog({ limit: 50 }))).toEqual(['Batched.']);
+	});
+
+	it('can be written only when the statement before it in the batch changed something', async () => {
+		const id = (
+			await env.DB.prepare(`INSERT INTO series (number) VALUES (1) RETURNING id`).first<{ id: number }>()
+		)!.id;
+		const end = () => env.DB.prepare(`UPDATE series SET ended_at = 'x' WHERE id = ? AND ended_at IS NULL`).bind(id);
+
+		await env.DB.batch([end(), logStatementIfChanged(env.DB, entry({ message: 'Ended.' }))]);
+		await env.DB.batch([end(), logStatementIfChanged(env.DB, entry({ message: 'Ended again.' }))]);
+
+		expect(messages(await room().listLog({ limit: 50 }))).toEqual(['Ended.']);
+	});
+});
+
+describe('adminEntry', () => {
+	it('is an info entry by the acting Admin, with its links', () => {
+		const at = minute(0);
+		expect(adminEntry(at, 'admin@example.com', 'Published Tournament.', { tournamentId: 4 })).toEqual({
+			at,
+			kind: 'admin',
+			level: 'info',
+			actor: 'admin@example.com',
+			message: 'Published Tournament.',
+			tournamentId: 4
+		});
 	});
 });
 

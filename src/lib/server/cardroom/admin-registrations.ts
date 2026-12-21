@@ -1,4 +1,5 @@
 import { cancellationStatements } from './cancellations.ts';
+import { adminEntry, logStatementIfChanged } from './log.ts';
 import {
 	findNamesake,
 	nameTaken,
@@ -54,14 +55,24 @@ export type RemoveRegistrationResult =
 	/** The Tournament is a Cancelled Tournament, so its Registrations are already void. */
 	| { outcome: 'tournament cancelled' };
 
+/** The Player a Registration is for, with the name the Log shows. */
+interface ResolvedPlayer {
+	id: number;
+	email: string | null;
+	name: string;
+}
+
+const RESOLVED_COLUMNS = `id, email, first_name || ' ' || last_name AS name`;
+
 /** The Admin's Registration operations of the card room domain module. */
 export function adminRegistrationOperations(db: D1Database) {
-	async function isPublished(tournamentId: number): Promise<boolean> {
+	/** The Tournament's name if it's Published, or null. */
+	async function publishedName(tournamentId: number): Promise<string | null> {
 		const row = await db
-			.prepare(`SELECT 1 FROM tournaments WHERE id = ? AND status = 'published'`)
+			.prepare(`SELECT name FROM tournaments WHERE id = ? AND status = 'published'`)
 			.bind(tournamentId)
-			.first();
-		return row !== null;
+			.first<{ name: string }>();
+		return row?.name ?? null;
 	}
 
 	/**
@@ -73,12 +84,12 @@ export function adminRegistrationOperations(db: D1Database) {
 	async function resolvePlayer(
 		registrant: AdminRegistrant,
 		at: string
-	): Promise<{ ok: true; id: number; email: string | null } | { ok: false; result: AddRegistrationResult }> {
+	): Promise<({ ok: true } & ResolvedPlayer) | { ok: false; result: AddRegistrationResult }> {
 		if ('playerId' in registrant) {
 			const row = await db
-				.prepare(`SELECT id, email FROM players WHERE id = ?`)
+				.prepare(`SELECT ${RESOLVED_COLUMNS} FROM players WHERE id = ?`)
 				.bind(registrant.playerId)
-				.first<{ id: number; email: string | null }>();
+				.first<ResolvedPlayer>();
 			return row ? { ok: true, ...row } : { ok: false, result: { outcome: 'player not found' } };
 		}
 
@@ -107,10 +118,10 @@ export function adminRegistrationOperations(db: D1Database) {
 					first_name = excluded.first_name,
 					last_name = excluded.last_name,
 					phone = COALESCE(excluded.phone, players.phone)
-				RETURNING id, email`
+				RETURNING ${RESOLVED_COLUMNS}`
 			)
 			.bind(firstName, lastName, email, phone, at)
-			.first<{ id: number; email: string | null }>();
+			.first<ResolvedPlayer>();
 		return { ok: true, ...row! };
 	}
 
@@ -126,10 +137,12 @@ export function adminRegistrationOperations(db: D1Database) {
 			tournamentId: number,
 			registrant: AdminRegistrant,
 			{ overSeatLimit }: { overSeatLimit: boolean },
-			now: Date
+			now: Date,
+			adminEmail: string
 		): Promise<AddRegistrationResult> {
 			const at = now.toISOString();
-			if (!(await isPublished(tournamentId))) return { outcome: 'closed' };
+			const tournamentName = await publishedName(tournamentId);
+			if (tournamentName === null) return { outcome: 'closed' };
 
 			const player = await resolvePlayer(registrant, at);
 			if (!player.ok) return player.result;
@@ -158,6 +171,14 @@ export function adminRegistrationOperations(db: D1Database) {
 						tournamentId,
 						player.id
 					),
+				// Only when the Registration was added: not for a Player already registered.
+				logStatementIfChanged(
+					db,
+					adminEntry(now, adminEmail, `Added a Registration for ${player.name} to Tournament '${tournamentName}'`, {
+						tournamentId,
+						playerId: player.id
+					})
+				),
 				queueConfirmation(db, 'r.cancel_token = ? AND p.email IS NOT NULL', at, cancelToken)
 			]);
 
@@ -192,16 +213,26 @@ export function adminRegistrationOperations(db: D1Database) {
 		async removeRegistration(
 			tournamentId: number,
 			registrationId: number,
-			now: Date
+			now: Date,
+			adminEmail: string
 		): Promise<RemoveRegistrationResult> {
 			const found = await db
 				.prepare(
-					`SELECT r.status, t.status AS tournament_status
-					FROM registrations r JOIN tournaments t ON t.id = r.tournament_id
+					`SELECT r.status, t.status AS tournament_status, t.name AS tournament_name,
+						p.id AS player_id, p.first_name || ' ' || p.last_name AS player_name
+					FROM registrations r
+					JOIN tournaments t ON t.id = r.tournament_id
+					JOIN players p ON p.id = r.player_id
 					WHERE r.id = ? AND r.tournament_id = ?`
 				)
 				.bind(registrationId, tournamentId)
-				.first<{ status: string; tournament_status: string }>();
+				.first<{
+					status: string;
+					tournament_status: string;
+					tournament_name: string;
+					player_id: number;
+					player_name: string;
+				}>();
 			if (!found) return { outcome: 'not found' };
 			if (found.status === 'cancelled') return { outcome: 'already cancelled' };
 			if (found.tournament_status !== 'published') return { outcome: 'tournament cancelled' };
@@ -222,10 +253,20 @@ export function adminRegistrationOperations(db: D1Database) {
 			const [before, ...rest] = await db.batch<PlayerRow & { registration_id: number }>([
 				withStatus('waitlisted'),
 				...cancellation,
+				// Right after the cancellation itself, so it's logged only if it happened.
+				logStatementIfChanged(
+					db,
+					adminEntry(
+						now,
+						adminEmail,
+						`Removed ${found.player_name}'s Registration for Tournament '${found.tournament_name}'`,
+						{ tournamentId, playerId: found.player_id }
+					)
+				),
 				withStatus('confirmed')
 			]);
 			const cancelled = rest[cancellation.length - 1];
-			const after = rest[cancellation.length];
+			const after = rest[cancellation.length + 1];
 			if (cancelled.meta.changes !== 1) return { outcome: 'already cancelled' };
 
 			// Promoted: waitlisted before the cancellation, confirmed after it.

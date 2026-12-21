@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the Registration Deadline. */
@@ -31,14 +32,14 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 }
 
 async function createDraft(overrides: Partial<TournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created);
+	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
 	return result.tournament;
 }
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const draft = await createDraft(overrides);
-	await createCardRoom(env.DB).publishTournament(draft.id);
+	await createCardRoom(env.DB).publishTournament(draft.id, new Date(), ADMIN);
 	return draft;
 }
 
@@ -68,7 +69,7 @@ describe('cancelling a Tournament', () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
 
-		expect(await room.cancelTournament(tournament.id, beforeDeadline)).toEqual({ ok: true });
+		expect(await room.cancelTournament(tournament.id, beforeDeadline, ADMIN)).toEqual({ ok: true });
 		expect((await room.getTournament(tournament.id))?.status).toBe('cancelled');
 	});
 
@@ -80,7 +81,7 @@ describe('cancelling a Tournament', () => {
 		const graceToken = await register(tournament.id, 'Grace'); // waitlisted, then cancels
 		await room.cancelByToken(graceToken, beforeDeadline);
 
-		await room.cancelTournament(tournament.id, beforeDeadline);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
 
 		expect(await unsentCancellationEmails()).toEqual([
 			expect.objectContaining({
@@ -112,12 +113,12 @@ describe('cancelling a Tournament', () => {
 		const draft = await createDraft();
 		const published = await createPublished();
 		await register(published.id, 'Ada');
-		await room.cancelTournament(published.id, beforeDeadline);
+		await room.cancelTournament(published.id, beforeDeadline, ADMIN);
 
 		const refusal = { ok: false, error: 'Only a Published Tournament can be cancelled.' };
-		expect(await room.cancelTournament(draft.id, beforeDeadline)).toEqual(refusal);
-		expect(await room.cancelTournament(published.id, beforeDeadline)).toEqual(refusal);
-		expect(await room.cancelTournament(999, beforeDeadline)).toEqual({ ok: false, error: 'Tournament not found.' });
+		expect(await room.cancelTournament(draft.id, beforeDeadline, ADMIN)).toEqual(refusal);
+		expect(await room.cancelTournament(published.id, beforeDeadline, ADMIN)).toEqual(refusal);
+		expect(await room.cancelTournament(999, beforeDeadline, ADMIN)).toEqual({ ok: false, error: 'Tournament not found.' });
 		expect((await room.getTournament(draft.id))?.status).toBe('draft');
 		expect((await unsentCancellationEmails()).map((e) => e.recipient)).toEqual(['ada@example.com']);
 	});
@@ -125,7 +126,7 @@ describe('cancelling a Tournament', () => {
 	it('closes online Registration', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.cancelTournament(tournament.id, beforeDeadline);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
 
 		expect(await room.register(tournament.id, player('Ada'), beforeDeadline)).toEqual({ outcome: 'closed' });
 		expect(await room.isRegistrationOpen(tournament.id, beforeDeadline)).toBe(false);
@@ -138,7 +139,7 @@ describe('copying a Tournament', () => {
 		const room = createCardRoom(env.DB);
 		const original = await createPublished();
 
-		const copied = await room.copyTournament(original.id, '2026-12-24T19:00', created);
+		const copied = await room.copyTournament(original.id, '2026-12-24T19:00', created, ADMIN);
 
 		if (!copied.ok) throw new Error(`expected a copy, got ${copied.error}`);
 		expect(copied.tournamentId).not.toBe(original.id);
@@ -172,10 +173,10 @@ describe('copying a Tournament, whatever its status', () => {
 		const draft = await createDraft({ name: 'Draft' });
 		const cancelled = await createPublished({ name: 'Cancelled' });
 		await register(cancelled.id, 'Ada');
-		await room.cancelTournament(cancelled.id, beforeDeadline);
+		await room.cancelTournament(cancelled.id, beforeDeadline, ADMIN);
 
-		const fromDraft = await room.copyTournament(draft.id, '2026-12-24T19:00', created);
-		const fromCancelled = await room.copyTournament(cancelled.id, '2026-12-24T19:00', created);
+		const fromDraft = await room.copyTournament(draft.id, '2026-12-24T19:00', created, ADMIN);
+		const fromCancelled = await room.copyTournament(cancelled.id, '2026-12-24T19:00', created, ADMIN);
 
 		if (!fromDraft.ok || !fromCancelled.ok) throw new Error('expected copies');
 		expect(await room.getTournament(fromDraft.tournamentId)).toMatchObject({ name: 'Draft', status: 'draft' });
@@ -188,7 +189,7 @@ describe('copying a Tournament, whatever its status', () => {
 		// Registration closes an hour before the start (the default).
 		const original = await createDraft({ startsAt: '2026-12-17T19:00', registrationDeadline: '' });
 
-		const copied = await room.copyTournament(original.id, '2027-07-15T19:00', created);
+		const copied = await room.copyTournament(original.id, '2027-07-15T19:00', created, ADMIN);
 
 		if (!copied.ok) throw new Error(`expected a copy, got ${copied.error}`);
 		expect(await room.getTournament(copied.tournamentId)).toMatchObject({
@@ -201,11 +202,11 @@ describe('copying a Tournament, whatever its status', () => {
 		const room = createCardRoom(env.DB);
 		const original = await createDraft();
 
-		expect(await room.copyTournament(original.id, 'next Thursday', created)).toEqual({
+		expect(await room.copyTournament(original.id, 'next Thursday', created, ADMIN)).toEqual({
 			ok: false,
 			error: 'Enter the date and start time.'
 		});
-		expect(await room.copyTournament(999, '2026-12-24T19:00', created)).toEqual({
+		expect(await room.copyTournament(999, '2026-12-24T19:00', created, ADMIN)).toEqual({
 			ok: false,
 			error: 'Tournament not found.'
 		});
@@ -219,7 +220,7 @@ describe('deleting a Tournament', () => {
 		const draft = await createDraft({ name: 'Never mind' });
 		const kept = await createDraft({ name: 'Kept' });
 
-		expect(await room.deleteDraft(draft.id)).toEqual({ ok: true });
+		expect(await room.deleteDraft(draft.id, new Date(), ADMIN)).toEqual({ ok: true });
 		expect(await room.getTournament(draft.id)).toBeNull();
 		expect((await room.listTournaments()).map((t) => t.id)).toEqual([kept.id]);
 	});
@@ -228,12 +229,12 @@ describe('deleting a Tournament', () => {
 		const room = createCardRoom(env.DB);
 		const published = await createPublished();
 		const cancelled = await createPublished();
-		await room.cancelTournament(cancelled.id, beforeDeadline);
+		await room.cancelTournament(cancelled.id, beforeDeadline, ADMIN);
 
 		const refusal = { ok: false, error: 'Only a Draft can be deleted.' };
-		expect(await room.deleteDraft(published.id)).toEqual(refusal);
-		expect(await room.deleteDraft(cancelled.id)).toEqual(refusal);
-		expect(await room.deleteDraft(999)).toEqual({ ok: false, error: 'Tournament not found.' });
+		expect(await room.deleteDraft(published.id, new Date(), ADMIN)).toEqual(refusal);
+		expect(await room.deleteDraft(cancelled.id, new Date(), ADMIN)).toEqual(refusal);
+		expect(await room.deleteDraft(999, new Date(), ADMIN)).toEqual({ ok: false, error: 'Tournament not found.' });
 		expect((await room.listTournaments()).map((t) => [t.id, t.status])).toEqual([
 			[published.id, 'published'],
 			[cancelled.id, 'cancelled']

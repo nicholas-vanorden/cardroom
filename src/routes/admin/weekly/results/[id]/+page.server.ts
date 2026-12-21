@@ -1,3 +1,4 @@
+import { actingAdmin } from '#lib/server/acting-admin.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { readWeeklyResultForm } from '#lib/server/weekly-result-form.ts';
 import { weeklyResultIdParam } from '#lib/server/weekly-result-id.ts';
@@ -23,11 +24,12 @@ export const load: PageServerLoad = async ({ params }) => {
 };
 
 export const actions: Actions = {
-	save: async ({ params, request }) => {
+	save: async ({ params, request, locals }) => {
 		const outcome = await cardRoom().saveWeeklyResult(
 			weeklyResultIdParam(params.id),
 			readWeeklyResultForm(await request.formData()),
-			new Date()
+			new Date(),
+			actingAdmin(locals)
 		);
 		if (!outcome.ok) {
 			if ('error' in outcome) error(404, outcome.error);
@@ -36,8 +38,8 @@ export const actions: Actions = {
 		redirect(303, '/admin/weekly');
 	},
 
-	delete: async ({ params }) => {
-		const outcome = await cardRoom().deleteWeeklyResult(weeklyResultIdParam(params.id));
+	delete: async ({ params, locals }) => {
+		const outcome = await cardRoom().deleteWeeklyResult(weeklyResultIdParam(params.id), new Date(), actingAdmin(locals));
 		if (!outcome.ok) error(404, outcome.error);
 		redirect(303, '/admin/weekly');
 	}

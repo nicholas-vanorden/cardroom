@@ -1,5 +1,6 @@
 import { promotionStatements } from './cancellations.ts';
 import type { TournamentFields, TournamentStatus } from './index.ts';
+import { adminEntry, logStatementIfChanged } from './log.ts';
 import { parseTournamentFields, tournamentColumnValues, type FieldErrors } from './tournament-fields.ts';
 
 const CANCELLED_ERROR = "A Cancelled Tournament can't be edited.";
@@ -23,7 +24,12 @@ export function tournamentEditOperations(db: D1Database) {
 		 * Raising the Seat Limit applies the promotion rule: before the Registration Deadline, the
 		 * Waitlist moves up in order to fill the new seats. Lowering it removes no one.
 		 */
-		async updateTournament(id: number, fields: TournamentFields, now: Date): Promise<UpdateTournamentResult> {
+		async updateTournament(
+			id: number,
+			fields: TournamentFields,
+			now: Date,
+			adminEmail: string
+		): Promise<UpdateTournamentResult> {
 			const current = await db
 				.prepare(`SELECT status, seat_limit FROM tournaments WHERE id = ?`)
 				.bind(id)
@@ -68,6 +74,10 @@ export function tournamentEditOperations(db: D1Database) {
 						WHERE id = ? AND status IN ('draft', 'published')`
 					)
 					.bind(...Object.values(columns), id),
+				logStatementIfChanged(
+					db,
+					adminEntry(now, adminEmail, `Edited Tournament '${settings.name}'`, { tournamentId: id })
+				),
 				// After the update, so promotion fills up to the new Seat Limit.
 				...(seatLimitRaised
 					? promotionStatements(db, now.toISOString(), { sql: 't.id = ?', params: [id] })

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the Registration Deadline. */
@@ -37,9 +38,9 @@ const atStart = new Date('2026-12-18T02:00:00Z');
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const room = createCardRoom(env.DB);
-	const result = await room.createTournament(tournamentFields(overrides), created);
+	const result = await room.createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
-	await room.publishTournament(result.tournament.id);
+	await room.publishTournament(result.tournament.id, new Date(), ADMIN);
 	return result.tournament;
 }
 
@@ -207,7 +208,7 @@ describe('a Cancelled Tournament', () => {
 		const tournament = await createPublished({ seatLimit: '1' });
 		const token = await registerAndGetToken(tournament.id, 'seated@example.com');
 		await registerAndGetToken(tournament.id, 'waiting@example.com');
-		await room.cancelTournament(tournament.id, beforeDeadline);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
 
 		expect(await room.getCancelView(token, beforeDeadline)).toMatchObject({
 			status: 'confirmed',

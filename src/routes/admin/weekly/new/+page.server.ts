@@ -1,3 +1,4 @@
+import { actingAdmin } from '#lib/server/acting-admin.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import {
 	blankWeeklyTournamentFields,
@@ -11,9 +12,9 @@ export const load: PageServerLoad = () => {
 };
 
 export const actions: Actions = {
-	save: async ({ request }) => {
+	save: async ({ request, locals }) => {
 		const values = readWeeklyTournamentForm(await request.formData());
-		const result = await cardRoom().addWeeklyTournament(values);
+		const result = await cardRoom().addWeeklyTournament(values, new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { values, errors: result.errors });
 		redirect(303, '/admin/weekly');
 	}

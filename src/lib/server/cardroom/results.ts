@@ -1,3 +1,4 @@
+import { adminEntry, logStatement } from './log.ts';
 import { toPlayer, type Player, type PlayerRow } from './players.ts';
 import { parseCount, parseDollars, type Parsed } from './tournament-fields.ts';
 
@@ -240,13 +241,18 @@ export function resultOperations(db: D1Database) {
 		},
 
 		/** Replaces a Tournament's full set of Entries in one write, and marks its Results as posted. */
-		async saveResults(tournamentId: number, fields: EntryFields[], now: Date): Promise<SaveResultsResult> {
+		async saveResults(
+			tournamentId: number,
+			fields: EntryFields[],
+			now: Date,
+			adminEmail: string
+		): Promise<SaveResultsResult> {
 			const refuse = (error: string): SaveResultsResult => ({ ok: false, error, entryErrors: {} });
 
 			const tournament = await db
-				.prepare(`SELECT status FROM tournaments WHERE id = ?`)
+				.prepare(`SELECT status, name FROM tournaments WHERE id = ?`)
 				.bind(tournamentId)
-				.first<{ status: string }>();
+				.first<{ status: string; name: string }>();
 			if (!tournament) return refuse('Tournament not found.');
 			if (tournament.status === 'draft') return refuse('A Draft has not been played, so it cannot have Results.');
 			// Public Results and the Leaderboard leave out Cancelled Tournaments, so Results saved for
@@ -295,16 +301,32 @@ export function resultOperations(db: D1Database) {
 				),
 				db
 					.prepare(`UPDATE tournaments SET results_posted_at = coalesce(results_posted_at, ?) WHERE id = ?`)
-					.bind(now.toISOString(), tournamentId)
+					.bind(now.toISOString(), tournamentId),
+				logStatement(
+					db,
+					adminEntry(now, adminEmail, `Saved Results for Tournament '${tournament.name}'`, { tournamentId })
+				)
 			]);
 			return { ok: true };
 		},
 
-		/** Removes a Tournament's Result: its Entries are deleted and its Results are no longer posted. */
-		async removeResults(tournamentId: number): Promise<void> {
+		/**
+		 * Removes a Tournament's Result: its Entries are deleted and its Results are no longer posted.
+		 * Does nothing when the Tournament has no posted Results.
+		 */
+		async removeResults(tournamentId: number, now: Date, adminEmail: string): Promise<void> {
+			const tournament = await db
+				.prepare(`SELECT name FROM tournaments WHERE id = ? AND results_posted_at IS NOT NULL`)
+				.bind(tournamentId)
+				.first<{ name: string }>();
+			if (!tournament) return;
 			await db.batch([
 				db.prepare(`DELETE FROM entries WHERE tournament_id = ?`).bind(tournamentId),
-				db.prepare(`UPDATE tournaments SET results_posted_at = NULL WHERE id = ?`).bind(tournamentId)
+				db.prepare(`UPDATE tournaments SET results_posted_at = NULL WHERE id = ?`).bind(tournamentId),
+				logStatement(
+					db,
+					adminEntry(now, adminEmail, `Removed Results for Tournament '${tournament.name}'`, { tournamentId })
+				)
 			]);
 		},
 

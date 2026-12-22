@@ -11,8 +11,9 @@ export default defineConfig(({ mode }) => {
 			compatibilityDate: '2026-12-01',
 			env: {
 				DB: bindings.d1({ name: 'cardroom' }),
-				// Turnstile's always-passing test site key until the real keys are created at go-live.
-				TURNSTILE_SITE_KEY: bindings.text('1x00000000000000000000AA'),
+				// The 93pokerroom.com Turnstile widget's site key. It's public: it's sent to every browser.
+				// `npm run dev` uses Turnstile's test site key instead (src/lib/server/turnstile.ts).
+				TURNSTILE_SITE_KEY: bindings.text('0x4AAAAAAG9BfZoM0AKw2Tz6'),
 				TURNSTILE_SECRET_KEY: bindings.secret(),
 				/** The Cloudflare Access team domain and application audience (AUD) tag guarding /admin. */
 				ACCESS_TEAM_DOMAIN: bindings.secret(),

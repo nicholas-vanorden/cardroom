@@ -75,7 +75,7 @@ The public ranking of **Players** by their total **Payouts**, across all time or
 _Avoid_: Standings, rankings, player of the year
 
 **Chop**:
-An agreement among the **Players** left in a **Tournament** to stop playing and split the remaining prize money. Players who chop share a tied finishing place (shown as "T-1st") when they take equal **Payouts**.
+An agreement among the **Players** left in a **Tournament** to stop playing and split the remaining prize money. Players who chop share a tied finishing place (shown as "T-1st") when they take equal **Payouts**. Players who chop a **Weekly Tournament** share a place on its **Weekly Result** and split the **Points** for the places they cover: two Players who share 1st cover 1st and 2nd, and the next place is 3rd.
 _Avoid_: Deal, split, settlement
 
 **Payout**:
@@ -127,7 +127,7 @@ A **Series** an **Admin** has ended. No new **Weekly Results** join it, though i
 _Avoid_: Closed, completed, past, archived
 
 **Points**:
-What a **Player** earns for playing in a **Weekly Tournament**: one for taking part, plus a bonus for a top finishing place.
+What a **Player** earns for playing in a **Weekly Tournament**: 10, 7, 5, 3 and 2 for 1st to 5th, and 1 for 6th or lower or no place. A top-5 place gets no participation Point on top. Players in a **Chop** each get the average of the Points for the places they cover, rounded up.
 _Avoid_: Score, credits
 
 **Series Leaderboard**:

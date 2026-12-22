@@ -138,8 +138,8 @@
 		</table>
 	</div>
 	<p class="hint">
-		Give a place only to Players who cashed; leave it blank for None. Equal places are fine for
-		Chops.
+		Give a place only to Players who cashed; leave it blank for None. For a Chop, give the Players
+		the same place and skip the places they cover: 1, 1, 3.
 	</p>
 
 	<button type="submit">{submitLabel}</button>

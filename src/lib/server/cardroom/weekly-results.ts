@@ -2,7 +2,7 @@ import { cardRoomDate } from '#lib/time.ts';
 import { formatCalendarDate } from '#lib/weekly.ts';
 import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
 import { toPlayer, type Player, type PlayerRow } from './players.ts';
-import { placeLabel } from './results.ts';
+import { ordinal, placeLabel } from './results.ts';
 import { findSeries, SERIES_COLUMNS, toSeries, type Series, type SeriesRow } from './series.ts';
 import { parseCount } from './tournament-fields.ts';
 
@@ -89,14 +89,61 @@ export interface SeriesLeaderboard {
 	rows: SeriesLeaderboardRow[];
 }
 
-/** Points for taking part in a Weekly Tournament, cashed or not. */
+/** Points for a top-5 finishing place, with no participation Point on top. */
+const PLACE_POINTS: Record<number, number> = { 1: 10, 2: 7, 3: 5, 4: 3, 5: 2 };
+
+/** Points for taking part: 6th or lower, or no place. */
 const PARTICIPATION_POINTS = 1;
 
-/** The bonus on top of participation, by finishing place. Shared places each get the full bonus. */
-const PLACE_BONUS: Record<number, number> = { 1: 10, 2: 7, 3: 5, 4: 3, 5: 2 };
+function placePoints(place: number): number {
+	return PLACE_POINTS[place] ?? PARTICIPATION_POINTS;
+}
 
-function points(place: number | null): number {
-	return PARTICIPATION_POINTS + (place === null ? 0 : (PLACE_BONUS[place] ?? 0));
+/**
+ * Each Player's Points on one Weekly Result, keyed by Player ID. Players who share place `p` are a
+ * Chop: `n` of them cover places `p` to `p+n-1` and each get the average of those places' Points,
+ * rounded up (ADR 0011).
+ */
+function weeklyResultPoints(players: { playerId: number; place: number | null }[]): Map<number, number> {
+	const sharing = new Map<number, number>();
+	for (const { place } of players) if (place !== null) sharing.set(place, (sharing.get(place) ?? 0) + 1);
+
+	const points = new Map<number, number>();
+	for (const { playerId, place } of players) {
+		if (place === null) {
+			points.set(playerId, PARTICIPATION_POINTS);
+			continue;
+		}
+		const n = sharing.get(place)!;
+		let covered = 0;
+		for (let p = place; p < place + n; p++) covered += placePoints(p);
+		points.set(playerId, Math.ceil(covered / n));
+	}
+	return points;
+}
+
+/**
+ * The first place on a Weekly Result that falls inside a Chop above it, numbered the usual way:
+ * after `n` Players share place `p`, the next place is at least `p+n`. Gaps are fine. Null when the
+ * places are all right.
+ */
+function chopNumberingError(
+	players: { playerId: number; place: number | null; name: string }[]
+): { message: string; placeErrors: Record<number, string> } | null {
+	const places = [...new Set(players.flatMap((p) => (p.place === null ? [] : [p.place])))].sort((a, b) => a - b);
+	for (const place of places) {
+		const chop = players.filter((p) => p.place === place);
+		const next = place + chop.length;
+		const inside = players.filter((p) => p.place !== null && p.place > place && p.place < next);
+		if (inside.length === 0) continue;
+		const names = chop.map((p) => p.name);
+		const named = `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+		return {
+			message: `${named} share ${ordinal(place)}, so the next place is ${ordinal(next)}.`,
+			placeErrors: Object.fromEntries(inside.map((p) => [p.playerId, `Use a place of ${next} or more.`]))
+		};
+	}
+	return null;
 }
 
 /** A Weekly Result, validated and converted for storage. */
@@ -186,6 +233,14 @@ export function weeklyResultOperations(db: D1Database) {
 		else if (known.length < new Set(playerIds).size) errors.players = 'A Player on the list no longer exists.';
 		else if (repeated) errors.players = `${repeated.first_name} ${repeated.last_name} is on the list more than once.`;
 		else if (Object.keys(placeErrors).length > 0) errors.players = 'Please fix the highlighted places.';
+		else {
+			const names = new Map(known.map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
+			const misnumbered = chopNumberingError(players.map((p) => ({ ...p, name: names.get(p.playerId)! })));
+			if (misnumbered) {
+				errors.players = misnumbered.message;
+				Object.assign(placeErrors, misnumbered.placeErrors);
+			}
+		}
 
 		if (Object.keys(errors).length > 0) return { ok: false, errors, placeErrors };
 		return { ok: true, settings: { weeklyTournamentId: weekly!.id, weeklyTournamentName: weekly!.name, date, players } };
@@ -347,14 +402,23 @@ export function weeklyResultOperations(db: D1Database) {
 
 			const { results } = await db
 				.prepare(
-					`SELECT p.id, p.first_name, p.last_name, wp.place
+					`SELECT wp.weekly_result_id, p.id, p.first_name, p.last_name, wp.place
 					FROM weekly_result_players wp
 					JOIN weekly_results r ON r.id = wp.weekly_result_id
 					JOIN players p ON p.id = wp.player_id
 					WHERE r.series_id = ?`
 				)
 				.bind(series.id)
-				.all<{ id: number; first_name: string; last_name: string; place: number | null }>();
+				.all<{ weekly_result_id: number; id: number; first_name: string; last_name: string; place: number | null }>();
+
+			// A Chop splits Points among the Players on the same Weekly Result, so work them out per Weekly Result.
+			const byWeeklyResult = new Map<number, { playerId: number; place: number | null }[]>();
+			for (const row of results) {
+				const players = byWeeklyResult.get(row.weekly_result_id) ?? [];
+				players.push({ playerId: row.id, place: row.place });
+				byWeeklyResult.set(row.weekly_result_id, players);
+			}
+			const pointsOn = new Map([...byWeeklyResult].map(([id, players]) => [id, weeklyResultPoints(players)]));
 
 			const byPlayer = new Map<number, Omit<SeriesLeaderboardRow, 'rank' | 'rankLabel'>>();
 			for (const row of results) {
@@ -363,7 +427,7 @@ export function weeklyResultOperations(db: D1Database) {
 					total = { playerId: row.id, firstName: row.first_name, lastName: row.last_name, points: 0, played: 0, cashes: 0, wins: 0 };
 					byPlayer.set(row.id, total);
 				}
-				total.points += points(row.place);
+				total.points += pointsOn.get(row.weekly_result_id)!.get(row.id)!;
 				total.played += 1;
 				if (row.place !== null) total.cashes += 1;
 				if (row.place === 1) total.wins += 1;

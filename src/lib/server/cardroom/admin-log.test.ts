@@ -143,12 +143,12 @@ describe('Tournament actions', () => {
 		expect(await actorEntries()).toEqual(expected("Cancelled Tournament 'Friday Deep Stack'", { tournamentId: id }));
 	});
 
-	it('logs deleting a Draft, without a link to what no longer exists', async () => {
-		const id = await createDraft();
+	it('logs deleting a Tournament, without a link to what no longer exists', async () => {
+		const id = await createPublished();
 
-		await room().deleteDraft(id, at, ACTOR);
+		await room().deleteTournament(id, at, ACTOR);
 
-		expect(await actorEntries()).toEqual(expected("Deleted Draft 'Friday Deep Stack'"));
+		expect(await actorEntries()).toEqual(expected("Deleted Tournament 'Friday Deep Stack'"));
 	});
 
 	it('logs nothing for refused Tournament actions', async () => {
@@ -167,8 +167,7 @@ describe('Tournament actions', () => {
 		await room().cancelTournament(published, at, ACTOR);
 		await room().cancelTournament(draft, at, ACTOR);
 		await room().cancelTournament(999, at, ACTOR);
-		await room().deleteDraft(published, at, ACTOR);
-		await room().deleteDraft(999, at, ACTOR);
+		await room().deleteTournament(999, at, ACTOR);
 
 		expect(await actorEntries()).toEqual([]);
 	});

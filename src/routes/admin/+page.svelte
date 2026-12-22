@@ -11,6 +11,10 @@
 	<title>{pageTitle('Admin · Tournaments')}</title>
 </svelte:head>
 
+{#if data.deleted}
+	<p class="message success" role="status">Deleted {data.deleted}.</p>
+{/if}
+
 <div class="heading">
 	<h1>Tournaments</h1>
 	<a class="button" href="/admin/tournaments/new">New tournament</a>

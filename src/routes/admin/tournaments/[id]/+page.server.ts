@@ -51,9 +51,9 @@ export const actions: Actions = {
 	},
 
 	delete: async ({ params, locals }) => {
-		const result = await cardRoom().deleteDraft(tournamentIdParam(params.id), new Date(), actingAdmin(locals));
+		const result = await cardRoom().deleteTournament(tournamentIdParam(params.id), new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { error: result.error });
-		redirect(303, '/admin');
+		redirect(303, `/admin?${new URLSearchParams({ deleted: result.name })}`);
 	},
 
 	addRegistration: addRegistrationAction,

@@ -214,30 +214,141 @@ describe('copying a Tournament, whatever its status', () => {
 	});
 });
 
+/** How many rows of `table` belong to the Tournament. */
+async function rowsFor(table: 'registrations' | 'entries', tournamentId: number) {
+	const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE tournament_id = ?`)
+		.bind(tournamentId)
+		.first<{ n: number }>();
+	return row!.n;
+}
+
+/** The ids of every queued email, sent or not, about the Tournament. */
+async function emailsAbout(tournamentId: number) {
+	const { results } = await env.DB.prepare(
+		`SELECT id, sent_at FROM outbox_emails WHERE json_extract(data, '$.tournamentId') = ? ORDER BY id`
+	)
+		.bind(tournamentId)
+		.all<{ id: number; sent_at: string | null }>();
+	return results;
+}
+
+/** Marks every queued email as sent, as the cron job would. */
+async function sendEverything() {
+	await env.DB.prepare(`UPDATE outbox_emails SET sent_at = ? WHERE sent_at IS NULL`)
+		.bind(beforeDeadline.toISOString())
+		.run();
+}
+
+/** Posts Results for a Published Tournament: an Entry for each of its Registrations. */
+async function postResults(tournamentId: number) {
+	const room = createCardRoom(env.DB);
+	const entries = (await room.listRegistrations(tournamentId)).map((r) => ({
+		playerId: r.player.id,
+		rebuys: '0',
+		tookAddOn: false,
+		paidDealerAppreciation: false,
+		dealerAppreciationRebuys: '0',
+		place: '',
+		payout: ''
+	}));
+	const saved = await room.saveResults(tournamentId, entries, beforeDeadline, ADMIN);
+	if (!saved.ok) throw new Error(`expected Results, got ${saved.error}`);
+}
+
 describe('deleting a Tournament', () => {
 	it('deletes a Draft', async () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft({ name: 'Never mind' });
 		const kept = await createDraft({ name: 'Kept' });
 
-		expect(await room.deleteDraft(draft.id, new Date(), ADMIN)).toEqual({ ok: true });
+		expect(await room.deleteTournament(draft.id, new Date(), ADMIN)).toEqual({ ok: true, name: 'Never mind' });
 		expect(await room.getTournament(draft.id)).toBeNull();
 		expect((await room.listTournaments()).map((t) => t.id)).toEqual([kept.id]);
 	});
 
-	it('refuses to delete a Published or Cancelled Tournament', async () => {
+	it('deletes a Published Tournament with its Registrations, cancelled ones included, and its unsent emails', async () => {
 		const room = createCardRoom(env.DB);
-		const published = await createPublished();
-		const cancelled = await createPublished();
-		await room.cancelTournament(cancelled.id, beforeDeadline, ADMIN);
+		const tournament = await createPublished({ seatLimit: '1' });
+		const kept = await createPublished({ name: 'Kept' });
+		await register(tournament.id, 'Ada'); // confirmed
+		await register(tournament.id, 'Alan'); // waitlisted
+		await room.cancelByToken(await register(tournament.id, 'Grace'), beforeDeadline);
+		await register(kept.id, 'Ada');
+		expect(await rowsFor('registrations', tournament.id)).toBe(3);
 
-		const refusal = { ok: false, error: 'Only a Draft can be deleted.' };
-		expect(await room.deleteDraft(published.id, new Date(), ADMIN)).toEqual(refusal);
-		expect(await room.deleteDraft(cancelled.id, new Date(), ADMIN)).toEqual(refusal);
-		expect(await room.deleteDraft(999, new Date(), ADMIN)).toEqual({ ok: false, error: 'Tournament not found.' });
-		expect((await room.listTournaments()).map((t) => [t.id, t.status])).toEqual([
-			[published.id, 'published'],
-			[cancelled.id, 'cancelled']
+		expect(await room.deleteTournament(tournament.id, new Date(), ADMIN)).toEqual({
+			ok: true,
+			name: "Thursday Night Hold'em"
+		});
+
+		expect(await room.getTournament(tournament.id)).toBeNull();
+		expect(await rowsFor('registrations', tournament.id)).toBe(0);
+		expect(await emailsAbout(tournament.id)).toEqual([]);
+		expect(await room.listRegistrations(kept.id)).toHaveLength(1);
+		expect((await emailsAbout(kept.id)).length).toBeGreaterThan(0);
+	});
+
+	it('deletes a Cancelled Tournament with its Results', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await register(tournament.id, 'Ada');
+		await register(tournament.id, 'Alan');
+		await postResults(tournament.id);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
+		expect(await rowsFor('entries', tournament.id)).toBe(2);
+
+		expect(await room.deleteTournament(tournament.id, new Date(), ADMIN)).toEqual({
+			ok: true,
+			name: "Thursday Night Hold'em"
+		});
+
+		expect(await room.getTournament(tournament.id)).toBeNull();
+		expect(await rowsFor('entries', tournament.id)).toBe(0);
+		expect(await rowsFor('registrations', tournament.id)).toBe(0);
+		expect(await emailsAbout(tournament.id)).toEqual([]);
+	});
+
+	it('keeps emails already sent, drops the rest, and queues none', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished();
+		await register(tournament.id, 'Ada');
+		await sendEverything();
+		const sent = await emailsAbout(tournament.id);
+		await register(tournament.id, 'Alan'); // its confirmation is still unsent
+
+		await room.deleteTournament(tournament.id, new Date(), ADMIN);
+
+		expect(await emailsAbout(tournament.id)).toEqual(sent);
+		expect(await room.listUnsentEmails()).toEqual([]);
+	});
+
+	it('refuses a Tournament that does not exist', async () => {
+		const room = createCardRoom(env.DB);
+		const kept = await createDraft();
+
+		expect(await room.deleteTournament(999, new Date(), ADMIN)).toEqual({ ok: false, error: 'Tournament not found.' });
+		expect((await room.listTournaments()).map((t) => t.id)).toEqual([kept.id]);
+	});
+
+	it('logs the delete, without a link to what no longer exists', async () => {
+		const room = createCardRoom(env.DB);
+		const tournament = await createPublished({ name: 'Friday Deep Stack' });
+		const at = new Date('2026-12-20T18:00:00Z');
+
+		await room.deleteTournament(tournament.id, at, ADMIN);
+		await room.deleteTournament(tournament.id, at, ADMIN); // already gone: logs nothing
+
+		const { entries } = await room.listLog({ kind: 'admin', limit: 50 });
+		expect(entries.filter((e) => e.message.startsWith('Deleted'))).toEqual([
+			expect.objectContaining({
+				at: at.toISOString(),
+				kind: 'admin',
+				level: 'info',
+				actor: ADMIN,
+				message: "Deleted Tournament 'Friday Deep Stack'",
+				tournamentId: null,
+				playerId: null
+			})
 		]);
 	});
 });

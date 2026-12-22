@@ -2,8 +2,11 @@ import { fromCardRoomLocal } from '#lib/time.ts';
 import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
 import { TOURNAMENT_SETTING_COLUMNS } from './tournament-fields.ts';
 
-/** The outcome of publishing, cancelling or deleting a Tournament: done, or refused with an explanation. */
+/** The outcome of publishing or cancelling a Tournament: done, or refused with an explanation. */
 export type LifecycleResult = { ok: true } | { ok: false; error: string };
+
+/** The outcome of deleting a Tournament: done, with the name it had, or refused with an explanation. */
+export type DeleteTournamentResult = { ok: true; name: string } | { ok: false; error: string };
 
 export type CopyTournamentResult = { ok: true; tournamentId: number } | { ok: false; error: string };
 
@@ -66,20 +69,30 @@ export function tournamentLifecycleOperations(db: D1Database) {
 		},
 
 		/**
-		 * Deletes a Draft. Only a Draft can be deleted: it has never been public, so it has no
-		 * Registrations or Results.
+		 * Deletes a Tournament in any status, with its Results, all its Registrations and its unsent
+		 * emails. Emails already sent are kept, and nobody is emailed: to tell Players, an Admin
+		 * cancels the Tournament first.
 		 */
-		async deleteDraft(id: number, now: Date, adminEmail: string): Promise<LifecycleResult> {
-			const deleted = await db
-				.prepare(`DELETE FROM tournaments WHERE id = ? AND status = 'draft' RETURNING name`)
+		async deleteTournament(id: number, now: Date, adminEmail: string): Promise<DeleteTournamentResult> {
+			const tournament = await db
+				.prepare(`SELECT name FROM tournaments WHERE id = ?`)
 				.bind(id)
 				.first<{ name: string }>();
-			if (deleted) {
-				// No link: the Draft is gone.
-				await logStatement(db, adminEntry(now, adminEmail, `Deleted Draft '${deleted.name}'`)).run();
-				return { ok: true };
-			}
-			return refusal(id, 'Only a Draft can be deleted.');
+			if (!tournament) return { ok: false, error: 'Tournament not found.' };
+
+			// Foreign keys don't cascade, so what points at the Tournament goes first.
+			const results = await db.batch([
+				db.prepare(`DELETE FROM entries WHERE tournament_id = ?`).bind(id),
+				db.prepare(`DELETE FROM registrations WHERE tournament_id = ?`).bind(id),
+				db
+					.prepare(`DELETE FROM outbox_emails WHERE json_extract(data, '$.tournamentId') = ? AND sent_at IS NULL`)
+					.bind(id),
+				db.prepare(`DELETE FROM tournaments WHERE id = ?`).bind(id),
+				// No link: the Tournament is gone.
+				logStatementIfChanged(db, adminEntry(now, adminEmail, `Deleted Tournament '${tournament.name}'`))
+			]);
+			if (results[3].meta.changes === 1) return { ok: true, name: tournament.name };
+			return { ok: false, error: 'Tournament not found.' };
 		},
 
 		/**

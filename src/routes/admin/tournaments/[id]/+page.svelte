@@ -8,6 +8,18 @@
 	let { data, form }: PageProps = $props();
 	let tournament = $derived(data.tournament);
 	let registered = $derived(data.seats.registered + data.seats.waitlisted);
+	/** What the delete confirmation says goes with the Tournament, as a sentence, or nothing. */
+	let deletedWithIt = $derived.by(() => {
+		const count = data.registrations.length;
+		const parts = [
+			...(count > 0 ? [`its ${count} ${count === 1 ? 'Registration' : 'Registrations'}`] : []),
+			...(data.hasResults ? ['its Results'] : [])
+		];
+		if (parts.length === 0) return '';
+		const singular = parts.length === 1 && count === 1;
+		const sentence = `${parts.join(' and ')} ${singular ? 'is' : 'are'} deleted too. `;
+		return sentence[0].toUpperCase() + sentence.slice(1);
+	});
 
 	/** Asks the Admin to confirm before a form that can't be undone is submitted. */
 	function confirmFirst(message: string) {
@@ -115,17 +127,20 @@
 		</p>
 		<button type="submit" class="danger">Cancel Tournament</button>
 	</form>
-{:else if tournament.status === 'draft'}
-	<form
-		method="POST"
-		action="?/delete"
-		class="action card"
-		onsubmit={confirmFirst(`Delete the Draft ${tournament.name}? This can't be undone.`)}
-	>
-		<p>Delete this Draft. Nobody has seen it, so nobody is told.</p>
-		<button type="submit" class="danger">Delete Draft</button>
-	</form>
 {/if}
+
+<form
+	method="POST"
+	action="?/delete"
+	class="action card"
+	onsubmit={confirmFirst(`Delete ${tournament.name}? ${deletedWithIt}This can't be undone.`)}
+>
+	<p>
+		Delete this Tournament, with its Registrations and Results. Nobody is emailed.
+		{#if tournament.status === 'published'}To tell its Players, cancel it instead.{/if}
+	</p>
+	<button type="submit" class="danger">Delete Tournament</button>
+</form>
 
 <style>
 	h1 {

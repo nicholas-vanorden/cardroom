@@ -4,11 +4,17 @@ import { env } from 'cloudflare:workers';
 /** Turnstile's test secret, which accepts every token. Used locally when no secret is set. */
 const DEVELOPMENT_SECRET = '1x0000000000000000000000000000000AA';
 
+/**
+ * Turnstile's always-passing test site key. The real site key only works on the widget's own
+ * hostnames, so `npm run dev` on localhost uses this instead.
+ */
+const DEVELOPMENT_SITE_KEY = '1x00000000000000000000AA';
+
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
-/** The Turnstile site key for the registration form's widget. */
+/** The Turnstile site key for the registration form's widget: the test key under `npm run dev`. */
 export function turnstileSiteKey(): string {
-	return env.TURNSTILE_SITE_KEY;
+	return dev ? DEVELOPMENT_SITE_KEY : env.TURNSTILE_SITE_KEY;
 }
 
 /**

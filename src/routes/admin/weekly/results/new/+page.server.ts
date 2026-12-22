@@ -1,3 +1,4 @@
+import { actingAdmin } from '#lib/server/acting-admin.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { readWeeklyResultForm } from '#lib/server/weekly-result-form.ts';
 import { cardRoomDate } from '#lib/time.ts';
@@ -26,8 +27,8 @@ export const load: PageServerLoad = async () => {
 };
 
 export const actions: Actions = {
-	save: async ({ request }) => {
-		const result = await cardRoom().saveWeeklyResult(null, readWeeklyResultForm(await request.formData()), new Date());
+	save: async ({ request, locals }) => {
+		const result = await cardRoom().saveWeeklyResult(null, readWeeklyResultForm(await request.formData()), new Date(), actingAdmin(locals));
 		if (!result.ok) {
 			if ('error' in result) error(404, result.error);
 			return fail(400, { errors: result.errors, placeErrors: result.placeErrors });

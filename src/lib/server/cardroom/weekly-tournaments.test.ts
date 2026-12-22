@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type WeeklyTournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 function fields(overrides: Partial<WeeklyTournamentFields> = {}): WeeklyTournamentFields {
 	return {
@@ -13,7 +14,7 @@ function fields(overrides: Partial<WeeklyTournamentFields> = {}): WeeklyTourname
 }
 
 async function addWeeklyTournament(overrides: Partial<WeeklyTournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).addWeeklyTournament(fields(overrides));
+	const result = await createCardRoom(env.DB).addWeeklyTournament(fields(overrides), new Date(), ADMIN);
 	if (!result.ok) throw new Error(`expected a Weekly Tournament, got ${JSON.stringify(result)}`);
 	return result.weeklyTournament;
 }
@@ -37,7 +38,7 @@ describe('adding a Weekly Tournament', () => {
 	it('reports every missing required field at once', async () => {
 		const room = createCardRoom(env.DB);
 
-		const result = await room.addWeeklyTournament(fields({ name: '  ', dayOfWeek: '', startTime: '' }));
+		const result = await room.addWeeklyTournament(fields({ name: '  ', dayOfWeek: '', startTime: '' }), new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -53,10 +54,10 @@ describe('adding a Weekly Tournament', () => {
 	it('refuses a day or start time that is not valid', async () => {
 		const room = createCardRoom(env.DB);
 
-		const badDay = await room.addWeeklyTournament(fields({ dayOfWeek: '7' }));
+		const badDay = await room.addWeeklyTournament(fields({ dayOfWeek: '7' }), new Date(), ADMIN);
 		const badTimes = await Promise.all(
 			['24:00', '12:60', 'noon', '9:00', '12:00:00'].map((startTime) =>
-				room.addWeeklyTournament(fields({ startTime }))
+				room.addWeeklyTournament(fields({ startTime }), new Date(), ADMIN)
 			)
 		);
 
@@ -83,7 +84,9 @@ describe('editing a Weekly Tournament', () => {
 
 		const result = await room.editWeeklyTournament(
 			added.id,
-			fields({ name: 'Saturday Deepstack', dayOfWeek: '6', startTime: '18:30', note: 'Deeper stacks.' })
+			fields({ name: 'Saturday Deepstack', dayOfWeek: '6', startTime: '18:30', note: 'Deeper stacks.' }),
+			new Date(),
+			ADMIN
 		);
 
 		const expected = {
@@ -102,7 +105,7 @@ describe('editing a Weekly Tournament', () => {
 		const room = createCardRoom(env.DB);
 		const added = await addWeeklyTournament();
 
-		const result = await room.editWeeklyTournament(added.id, fields({ name: '', startTime: '25:00' }));
+		const result = await room.editWeeklyTournament(added.id, fields({ name: '', startTime: '25:00' }), new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -112,7 +115,7 @@ describe('editing a Weekly Tournament', () => {
 	});
 
 	it('refuses to edit a Weekly Tournament that does not exist', async () => {
-		const result = await createCardRoom(env.DB).editWeeklyTournament(999, fields());
+		const result = await createCardRoom(env.DB).editWeeklyTournament(999, fields(), new Date(), ADMIN);
 
 		expect(result).toEqual({ ok: false, error: 'Weekly Tournament not found.' });
 	});
@@ -124,7 +127,7 @@ describe('removing a Weekly Tournament that has no Weekly Results', () => {
 		const doomed = await addWeeklyTournament({ name: 'Doomed' });
 		await addWeeklyTournament({ name: 'Kept' });
 
-		expect(await room.removeWeeklyTournament(doomed.id)).toEqual({ ok: true, removed: 'deleted', name: 'Doomed' });
+		expect(await room.removeWeeklyTournament(doomed.id, new Date(), ADMIN)).toEqual({ ok: true, removed: 'deleted', name: 'Doomed' });
 
 		expect((await room.listWeeklyTournaments()).map((w) => w.name)).toEqual(['Kept']);
 		expect((await room.listPublicWeeklyTournaments()).map((w) => w.name)).toEqual(['Kept']);
@@ -132,7 +135,7 @@ describe('removing a Weekly Tournament that has no Weekly Results', () => {
 	});
 
 	it('refuses to remove a Weekly Tournament that does not exist', async () => {
-		expect(await createCardRoom(env.DB).removeWeeklyTournament(999)).toEqual({
+		expect(await createCardRoom(env.DB).removeWeeklyTournament(999, new Date(), ADMIN)).toEqual({
 			ok: false,
 			error: 'Weekly Tournament not found.'
 		});

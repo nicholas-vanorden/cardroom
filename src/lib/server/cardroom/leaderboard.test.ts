@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type EntryFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2025-01-01T18:00:00Z');
 /** Results are posted well after every Tournament in these tests. */
@@ -31,7 +32,7 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 
 /** Adds a walk-in Player and returns their ID. */
 async function addPlayer(firstName: string, lastName = 'Player') {
-	const added = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email: '' }, created);
+	const added = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email: '' }, created, ADMIN);
 	if (!added.ok) throw new Error('expected a Player');
 	return added.player.id;
 }
@@ -52,17 +53,17 @@ function entry(playerId: number, place = '', payout = ''): EntryFields {
 /** Publishes a Tournament and posts its Results. startsAt is Card Room wall-clock time. */
 async function playTournament(entries: EntryFields[], overrides: Partial<TournamentFields> = {}) {
 	const room = createCardRoom(env.DB);
-	const draft = await room.createTournament(tournamentFields(overrides), created);
+	const draft = await room.createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!draft.ok) throw new Error(`expected a draft, got ${JSON.stringify(draft.errors)}`);
-	await room.publishTournament(draft.tournament.id);
-	const saved = await room.saveResults(draft.tournament.id, entries, posted);
+	await room.publishTournament(draft.tournament.id, new Date(), ADMIN);
+	const saved = await room.saveResults(draft.tournament.id, entries, posted, ADMIN);
 	if (!saved.ok) throw new Error(`expected Results to save, got ${JSON.stringify(saved)}`);
 	return draft.tournament.id;
 }
 
 /** Cancels a Published Tournament, making it a Cancelled Tournament. */
 async function cancelTournament(id: number) {
-	const cancelled = await createCardRoom(env.DB).cancelTournament(id, posted);
+	const cancelled = await createCardRoom(env.DB).cancelTournament(id, posted, ADMIN);
 	if (!cancelled.ok) throw new Error(`expected a Cancelled Tournament, got ${cancelled.error}`);
 }
 

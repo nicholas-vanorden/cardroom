@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const now = new Date('2026-12-01T18:00:00Z');
 
@@ -28,7 +29,7 @@ function fields(overrides: Partial<TournamentFields> = {}): TournamentFields {
 }
 
 async function createDraft(overrides: Partial<TournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).createTournament(fields(overrides), now);
+	const result = await createCardRoom(env.DB).createTournament(fields(overrides), now, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
 	return result.tournament;
 }
@@ -38,7 +39,7 @@ describe('public schedule', () => {
 		const room = createCardRoom(env.DB);
 		const published = await createDraft({ name: 'Published Tournament' });
 		await createDraft({ name: 'Draft Tournament' });
-		await room.publishTournament(published.id);
+		await room.publishTournament(published.id, new Date(), ADMIN);
 
 		const schedule = await room.listSchedule(now);
 
@@ -52,7 +53,7 @@ describe('public schedule', () => {
 			await createDraft({ name: 'Already started', startsAt: '2026-12-01T10:00' }),
 			await createDraft({ name: 'Tomorrow', startsAt: '2026-12-02T19:00' })
 		];
-		for (const t of created) await room.publishTournament(t.id);
+		for (const t of created) await room.publishTournament(t.id, new Date(), ADMIN);
 
 		const schedule = await room.listSchedule(now); // now is 11:00 AM MST on Dec 1
 
@@ -64,8 +65,8 @@ describe('a Cancelled Tournament on the public schedule', () => {
 	it('stays listed, marked as cancelled, until its start time passes', async () => {
 		const room = createCardRoom(env.DB);
 		const cancelled = await createDraft({ name: 'Cancelled', startsAt: '2026-12-10T19:00' });
-		await room.publishTournament(cancelled.id);
-		await room.cancelTournament(cancelled.id, now);
+		await room.publishTournament(cancelled.id, new Date(), ADMIN);
+		await room.cancelTournament(cancelled.id, now, ADMIN);
 		const atStart = new Date('2026-12-11T02:00:00Z'); // 7:00 PM MST on Dec 10
 
 		expect((await room.listSchedule(now)).map((t) => [t.name, t.status])).toEqual([['Cancelled', 'cancelled']]);
@@ -80,9 +81,9 @@ describe('Admin Tournament list', () => {
 		const later = await createDraft({ name: 'Later', startsAt: '2026-12-20T19:00' });
 		await createDraft({ name: 'Sooner', startsAt: '2026-12-05T19:00' });
 		const cancelled = await createDraft({ name: 'Cancelled', startsAt: '2026-12-12T19:00' });
-		await room.publishTournament(later.id);
-		await room.publishTournament(cancelled.id);
-		await room.cancelTournament(cancelled.id, now);
+		await room.publishTournament(later.id, new Date(), ADMIN);
+		await room.publishTournament(cancelled.id, new Date(), ADMIN);
+		await room.cancelTournament(cancelled.id, now, ADMIN);
 
 		const list = await room.listTournaments();
 
@@ -99,23 +100,23 @@ describe('publishing', () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft();
 
-		expect(await room.publishTournament(draft.id)).toEqual({ ok: true });
+		expect(await room.publishTournament(draft.id, new Date(), ADMIN)).toEqual({ ok: true });
 		expect((await room.getTournament(draft.id))?.status).toBe('published');
 	});
 
 	it('refuses to publish a Tournament that is not a Draft', async () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft();
-		await room.publishTournament(draft.id);
+		await room.publishTournament(draft.id, new Date(), ADMIN);
 
-		expect(await room.publishTournament(draft.id)).toEqual({
+		expect(await room.publishTournament(draft.id, new Date(), ADMIN)).toEqual({
 			ok: false,
 			error: 'Only a Draft can be published.'
 		});
 	});
 
 	it('refuses to publish a Tournament that does not exist', async () => {
-		expect(await createCardRoom(env.DB).publishTournament(999)).toEqual({
+		expect(await createCardRoom(env.DB).publishTournament(999, new Date(), ADMIN)).toEqual({
 			ok: false,
 			error: 'Tournament not found.'
 		});
@@ -142,7 +143,7 @@ describe('public Tournament page', () => {
 			notes: 'Food at the break.',
 			seatLimit: '50'
 		});
-		await room.publishTournament(draft.id);
+		await room.publishTournament(draft.id, new Date(), ADMIN);
 
 		const page = await room.getPublicTournament(draft.id);
 
@@ -214,7 +215,7 @@ describe('creating a Tournament', () => {
 			seatLimit: ''
 		});
 
-		const result = await createCardRoom(env.DB).createTournament(blank, now);
+		const result = await createCardRoom(env.DB).createTournament(blank, now, ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -240,7 +241,8 @@ describe('creating a Tournament', () => {
 				startingChips: '0',
 				seatLimit: '12 players'
 			}),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -260,7 +262,8 @@ describe('creating a Tournament', () => {
 	it('refuses a Registration Deadline that is not a date and time', async () => {
 		const result = await createCardRoom(env.DB).createTournament(
 			fields({ registrationDeadline: 'tomorrow' }),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -272,8 +275,8 @@ describe('creating a Tournament', () => {
 	it('refuses an Add-on price without its chips, and chips without a price', async () => {
 		const room = createCardRoom(env.DB);
 
-		const priceOnly = await room.createTournament(fields({ addOnPrice: '20', addOnChips: '' }), now);
-		const chipsOnly = await room.createTournament(fields({ addOnPrice: '', addOnChips: '10000' }), now);
+		const priceOnly = await room.createTournament(fields({ addOnPrice: '20', addOnChips: '' }), now, ADMIN);
+		const chipsOnly = await room.createTournament(fields({ addOnPrice: '', addOnChips: '10000' }), now, ADMIN);
 
 		expect(priceOnly).toEqual({ ok: false, errors: { addOnChips: 'Enter the Add-on chips too.' } });
 		expect(chipsOnly).toEqual({ ok: false, errors: { addOnPrice: 'Enter the Add-on price too.' } });
@@ -282,8 +285,8 @@ describe('creating a Tournament', () => {
 	it('refuses a Rebuy price without its chips, and chips without a price', async () => {
 		const room = createCardRoom(env.DB);
 
-		const priceOnly = await room.createTournament(fields({ rebuyPrice: '40', rebuyChips: '' }), now);
-		const chipsOnly = await room.createTournament(fields({ rebuyPrice: '', rebuyChips: '20000' }), now);
+		const priceOnly = await room.createTournament(fields({ rebuyPrice: '40', rebuyChips: '' }), now, ADMIN);
+		const chipsOnly = await room.createTournament(fields({ rebuyPrice: '', rebuyChips: '20000' }), now, ADMIN);
 
 		expect(priceOnly).toEqual({ ok: false, errors: { rebuyChips: 'Enter the Rebuy chips too.' } });
 		expect(chipsOnly).toEqual({ ok: false, errors: { rebuyPrice: 'Enter the Rebuy price too.' } });
@@ -322,8 +325,8 @@ describe('creating a Tournament', () => {
 	it('refuses a Dealer Appreciation price without its chips, and chips without a price', async () => {
 		const room = createCardRoom(env.DB);
 
-		const priceOnly = await room.createTournament(fields({ dealerAppreciationPrice: '20' }), now);
-		const chipsOnly = await room.createTournament(fields({ dealerAppreciationChips: '5000' }), now);
+		const priceOnly = await room.createTournament(fields({ dealerAppreciationPrice: '20' }), now, ADMIN);
+		const chipsOnly = await room.createTournament(fields({ dealerAppreciationChips: '5000' }), now, ADMIN);
 
 		expect(priceOnly).toEqual({
 			ok: false,
@@ -338,7 +341,8 @@ describe('creating a Tournament', () => {
 	it('refuses a Dealer Appreciation price or chips that are not a dollar amount or a whole number', async () => {
 		const result = await createCardRoom(env.DB).createTournament(
 			fields({ dealerAppreciationPrice: 'twenty', dealerAppreciationChips: '0' }),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -353,7 +357,7 @@ describe('creating a Tournament', () => {
 	it('refuses Dealer Appreciation with Rebuys unless both Dealer Appreciation and Rebuys are offered', async () => {
 		const room = createCardRoom(env.DB);
 
-		const noDealerAppreciation = await room.createTournament(fields({ dealerAppreciationWithRebuys: true }), now);
+		const noDealerAppreciation = await room.createTournament(fields({ dealerAppreciationWithRebuys: true }), now, ADMIN);
 		const noRebuys = await room.createTournament(
 			fields({
 				rebuyPrice: '',
@@ -362,7 +366,8 @@ describe('creating a Tournament', () => {
 				dealerAppreciationChips: '5000',
 				dealerAppreciationWithRebuys: true
 			}),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(noDealerAppreciation).toEqual({
@@ -412,7 +417,8 @@ describe('creating a Tournament', () => {
 	it('refuses a Registration Deadline after the start', async () => {
 		const result = await createCardRoom(env.DB).createTournament(
 			fields({ startsAt: '2026-12-17T19:00', registrationDeadline: '2026-12-17T19:30' }),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(result).toEqual({

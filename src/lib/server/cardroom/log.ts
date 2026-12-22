@@ -102,10 +102,23 @@ function toLogEntry(row: LogRow): LogEntry {
  * as the change the entry describes.
  */
 export function logStatement(db: D1Database, entry: NewLogEntry): D1PreparedStatement {
+	return insertEntry(db, entry, 'VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+}
+
+/**
+ * Like `logStatement`, but the entry is recorded only if the statement just before it in the
+ * batch changed a row. For a change that is guarded in SQL, such as "cancel it if it's
+ * Published", so a refused change writes no entry.
+ */
+export function logStatementIfChanged(db: D1Database, entry: NewLogEntry): D1PreparedStatement {
+	return insertEntry(db, entry, 'SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0');
+}
+
+function insertEntry(db: D1Database, entry: NewLogEntry, values: string): D1PreparedStatement {
 	return db
 		.prepare(
 			`INSERT INTO log_entries (at, kind, level, actor, message, tournament_id, player_id, related_player_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+			${values}`
 		)
 		.bind(
 			entry.at.toISOString(),
@@ -117,6 +130,19 @@ export function logStatement(db: D1Database, entry: NewLogEntry): D1PreparedStat
 			entry.playerId ?? null,
 			entry.relatedPlayerId ?? null
 		);
+}
+
+/**
+ * The info entry for something the Admin with this email did at `now` (ADR 0009), linking the
+ * Tournament or Player it was about, if any.
+ */
+export function adminEntry(
+	now: Date,
+	adminEmail: string,
+	message: string,
+	links: Pick<NewLogEntry, 'tournamentId' | 'playerId'> = {}
+): NewLogEntry {
+	return { at: now, kind: 'admin', level: 'info', actor: adminEmail, message, ...links };
 }
 
 /** Escapes text for a LIKE pattern with a backslash as its ESCAPE character, so % and _ match themselves. */

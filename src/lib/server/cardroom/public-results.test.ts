@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type EntryFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-11-01T18:00:00Z');
 /** After every Tournament below has been played. */
@@ -31,15 +32,15 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const room = createCardRoom(env.DB);
-	const result = await room.createTournament(tournamentFields(overrides), created);
+	const result = await room.createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
-	await room.publishTournament(result.tournament.id);
+	await room.publishTournament(result.tournament.id, new Date(), ADMIN);
 	return result.tournament;
 }
 
 /** Adds a walk-in Player and returns their Player ID. */
 async function addPlayer(firstName: string, lastName: string, email = '') {
-	const added = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email }, afterPlay);
+	const added = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email }, afterPlay, ADMIN);
 	if (!added.ok) throw new Error('expected a Player');
 	return added.player.id;
 }
@@ -63,7 +64,7 @@ async function createWithResults(overrides: Partial<TournamentFields> = {}) {
 	const room = createCardRoom(env.DB);
 	const tournament = await createPublished(overrides);
 	const player = await addPlayer('Ada', `Lovelace${tournament.id}`);
-	const saved = await room.saveResults(tournament.id, [entry(player, { place: '1', payout: '100' })], afterPlay);
+	const saved = await room.saveResults(tournament.id, [entry(player, { place: '1', payout: '100' })], afterPlay, ADMIN);
 	if (!saved.ok) throw new Error(`expected Results, got ${JSON.stringify(saved)}`);
 	return tournament;
 }
@@ -100,7 +101,8 @@ describe('a public Result', () => {
 				entry(grace, { place: '1', payout: '300' }),
 				entry(edsger, { place: '3', payout: '60' })
 			],
-			afterPlay
+			afterPlay,
+			ADMIN
 		);
 
 		const result = await room.getPublicResult(tournament.id);
@@ -133,7 +135,8 @@ describe('a public Result', () => {
 				entry(grace, { place: '2', payout: '200' }),
 				entry(edsger)
 			],
-			afterPlay
+			afterPlay,
+			ADMIN
 		);
 
 		const result = await room.getPublicResult(tournament.id);
@@ -168,7 +171,8 @@ describe('a public Result', () => {
 				}),
 				entry(alan, { rebuys: '2', tookAddOn: true, paidDealerAppreciation: true })
 			],
-			afterPlay
+			afterPlay,
+			ADMIN
 		);
 
 		const result = await room.getPublicResult(tournament.id);
@@ -185,7 +189,7 @@ describe('a public Result', () => {
 
 		expect(await room.getPublicResult(unposted.id)).toBeNull();
 
-		await room.removeResults(tournament.id);
+		await room.removeResults(tournament.id, new Date(), ADMIN);
 
 		expect(await room.getPublicResult(tournament.id)).toBeNull();
 		expect(await room.listPublicResults()).toEqual([]);

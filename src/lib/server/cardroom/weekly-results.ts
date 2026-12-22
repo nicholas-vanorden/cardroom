@@ -1,4 +1,6 @@
 import { cardRoomDate } from '#lib/time.ts';
+import { formatCalendarDate } from '#lib/weekly.ts';
+import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
 import { toPlayer, type Player, type PlayerRow } from './players.ts';
 import { placeLabel } from './results.ts';
 import { findSeries, SERIES_COLUMNS, toSeries, type Series, type SeriesRow } from './series.ts';
@@ -100,6 +102,8 @@ function points(place: number | null): number {
 /** A Weekly Result, validated and converted for storage. */
 interface WeeklyResultSettings {
 	weeklyTournamentId: number;
+	/** The Weekly Tournament's name, for the Log. */
+	weeklyTournamentName: string;
 	date: string;
 	players: { playerId: number; place: number | null }[];
 }
@@ -107,6 +111,11 @@ interface WeeklyResultSettings {
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const NOT_FOUND = 'Weekly Result not found.';
 const PLACE_ERROR = 'Enter a place of 1 or more, or leave it blank for None.';
+
+/** How the Log names a Weekly Result: "the Weekly Result for 'Sunday Noon' on Sun, Dec 13, 2026". */
+function describeWeeklyResult(weeklyTournamentName: string, date: string): string {
+	return `the Weekly Result for '${weeklyTournamentName}' on ${formatCalendarDate(date)}`;
+}
 
 /** Whether `text` is a real calendar date, "YYYY-MM-DD". */
 function isCalendarDate(text: string): boolean {
@@ -179,7 +188,7 @@ export function weeklyResultOperations(db: D1Database) {
 		else if (Object.keys(placeErrors).length > 0) errors.players = 'Please fix the highlighted places.';
 
 		if (Object.keys(errors).length > 0) return { ok: false, errors, placeErrors };
-		return { ok: true, settings: { weeklyTournamentId: weekly!.id, date, players } };
+		return { ok: true, settings: { weeklyTournamentId: weekly!.id, weeklyTournamentName: weekly!.name, date, players } };
 	}
 
 	return {
@@ -207,11 +216,14 @@ export function weeklyResultOperations(db: D1Database) {
 		async saveWeeklyResult(
 			id: number | null,
 			fields: WeeklyResultFields,
-			now: Date
+			now: Date,
+			adminEmail: string
 		): Promise<SaveWeeklyResultResult> {
 			const parsed = await parseWeeklyResult(id, fields, now);
 			if (!parsed.ok) return parsed;
-			const { weeklyTournamentId, date, players } = parsed.settings;
+			const { weeklyTournamentId, weeklyTournamentName, date, players } = parsed.settings;
+			const logged = (verb: string) =>
+				logStatement(db, adminEntry(now, adminEmail, `${verb} ${describeWeeklyResult(weeklyTournamentName, date)}`));
 
 			const insertPlayers = (weeklyResultId: string, ...bindings: unknown[]) =>
 				players.map((p) =>
@@ -232,7 +244,8 @@ export function weeklyResultOperations(db: D1Database) {
 						.prepare(`UPDATE weekly_results SET weekly_tournament_id = ?, date = ? WHERE id = ?`)
 						.bind(weeklyTournamentId, date, id),
 					db.prepare(`DELETE FROM weekly_result_players WHERE weekly_result_id = ?`).bind(id),
-					...insertPlayers('?', id)
+					...insertPlayers('?', id),
+					logged('Edited')
 				]);
 				return { ok: true, id };
 			}
@@ -255,16 +268,31 @@ export function weeklyResultOperations(db: D1Database) {
 					`(SELECT id FROM weekly_results WHERE weekly_tournament_id = ? AND date = ?)`,
 					weeklyTournamentId,
 					date
-				)
+				),
+				logged('Posted')
 			]);
 			return { ok: true, id: inserted.results[0].id };
 		},
 
 		/** Deletes a Weekly Result. A Series left with no Weekly Results is removed too. */
-		async deleteWeeklyResult(id: number): Promise<DeleteWeeklyResultResult> {
+		async deleteWeeklyResult(id: number, now: Date, adminEmail: string): Promise<DeleteWeeklyResultResult> {
+			const found = await db
+				.prepare(
+					`SELECT w.name, r.date FROM weekly_results r
+					JOIN weekly_tournaments w ON w.id = r.weekly_tournament_id
+					WHERE r.id = ?`
+				)
+				.bind(id)
+				.first<{ name: string; date: string }>();
+			if (!found) return { ok: false, error: NOT_FOUND };
+
 			const [, deleted] = await db.batch([
 				db.prepare(`DELETE FROM weekly_result_players WHERE weekly_result_id = ?`).bind(id),
 				db.prepare(`DELETE FROM weekly_results WHERE id = ?`).bind(id),
+				logStatementIfChanged(
+					db,
+					adminEntry(now, adminEmail, `Deleted ${describeWeeklyResult(found.name, found.date)}`)
+				),
 				db.prepare(`DELETE FROM series WHERE id NOT IN (SELECT series_id FROM weekly_results)`)
 			]);
 			return deleted.meta.changes === 1 ? { ok: true } : { ok: false, error: NOT_FOUND };

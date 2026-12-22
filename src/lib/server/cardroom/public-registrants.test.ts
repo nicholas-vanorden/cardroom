@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 const beforeDeadline = new Date('2026-12-10T18:00:00Z');
@@ -29,14 +30,14 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 }
 
 async function createDraft(overrides: Partial<TournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created);
+	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
 	return result.tournament;
 }
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const draft = await createDraft(overrides);
-	await createCardRoom(env.DB).publishTournament(draft.id);
+	await createCardRoom(env.DB).publishTournament(draft.id, new Date(), ADMIN);
 	return draft;
 }
 
@@ -86,10 +87,10 @@ describe('registrant names on the public Tournament page', () => {
 		const tournament = await createPublished({ showRegistrantNames: false });
 		await register(tournament.id, 'Ada', 'Lovelace');
 
-		await room.updateTournament(tournament.id, tournamentFields({ showRegistrantNames: true }), beforeDeadline);
+		await room.updateTournament(tournament.id, tournamentFields({ showRegistrantNames: true }), beforeDeadline, ADMIN);
 		expect(await room.getPublicRegistrants(tournament.id)).toEqual({ confirmed: ['Ada Lovelace'], waitlist: [] });
 
-		await room.updateTournament(tournament.id, tournamentFields({ showRegistrantNames: false }), beforeDeadline);
+		await room.updateTournament(tournament.id, tournamentFields({ showRegistrantNames: false }), beforeDeadline, ADMIN);
 		expect(await room.getPublicRegistrants(tournament.id)).toBeNull();
 	});
 

@@ -1,4 +1,5 @@
 import { fromCardRoomLocal } from '#lib/time.ts';
+import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
 import { TOURNAMENT_SETTING_COLUMNS } from './tournament-fields.ts';
 
 /** The outcome of publishing, cancelling or deleting a Tournament: done, or refused with an explanation. */
@@ -28,7 +29,13 @@ export function tournamentLifecycleOperations(db: D1Database) {
 		 * closes and its Registrations are void. In the same write, queues a "tournament cancelled"
 		 * email for every confirmed and waitlisted Player who has an email address.
 		 */
-		async cancelTournament(id: number, now: Date): Promise<LifecycleResult> {
+		async cancelTournament(id: number, now: Date, adminEmail: string): Promise<LifecycleResult> {
+			const tournament = await db
+				.prepare(`SELECT name FROM tournaments WHERE id = ?`)
+				.bind(id)
+				.first<{ name: string }>();
+			if (!tournament) return { ok: false, error: 'Tournament not found.' };
+
 			const [, cancelled] = await db.batch([
 				db
 					.prepare(
@@ -48,7 +55,11 @@ export function tournamentLifecycleOperations(db: D1Database) {
 						ORDER BY r.status = 'waitlisted', r.created_at, r.id`
 					)
 					.bind(now.toISOString(), id),
-				db.prepare(`UPDATE tournaments SET status = 'cancelled' WHERE id = ? AND status = 'published'`).bind(id)
+				db.prepare(`UPDATE tournaments SET status = 'cancelled' WHERE id = ? AND status = 'published'`).bind(id),
+				logStatementIfChanged(
+					db,
+					adminEntry(now, adminEmail, `Cancelled Tournament '${tournament.name}'`, { tournamentId: id })
+				)
 			]);
 			if (cancelled.meta.changes === 1) return { ok: true };
 			return refusal(id, 'Only a Published Tournament can be cancelled.');
@@ -58,9 +69,16 @@ export function tournamentLifecycleOperations(db: D1Database) {
 		 * Deletes a Draft. Only a Draft can be deleted: it has never been public, so it has no
 		 * Registrations or Results.
 		 */
-		async deleteDraft(id: number): Promise<LifecycleResult> {
-			const { meta } = await db.prepare(`DELETE FROM tournaments WHERE id = ? AND status = 'draft'`).bind(id).run();
-			if (meta.changes === 1) return { ok: true };
+		async deleteDraft(id: number, now: Date, adminEmail: string): Promise<LifecycleResult> {
+			const deleted = await db
+				.prepare(`DELETE FROM tournaments WHERE id = ? AND status = 'draft' RETURNING name`)
+				.bind(id)
+				.first<{ name: string }>();
+			if (deleted) {
+				// No link: the Draft is gone.
+				await logStatement(db, adminEntry(now, adminEmail, `Deleted Draft '${deleted.name}'`)).run();
+				return { ok: true };
+			}
 			return refusal(id, 'Only a Draft can be deleted.');
 		},
 
@@ -69,7 +87,12 @@ export function tournamentLifecycleOperations(db: D1Database) {
 		 * "YYYY-MM-DDTHH:mm"). Every field is copied, and the Registration Deadline keeps the same
 		 * offset from the start as in the original. Registrations and Results are not copied.
 		 */
-		async copyTournament(id: number, startsAt: string, now: Date): Promise<CopyTournamentResult> {
+		async copyTournament(
+			id: number,
+			startsAt: string,
+			now: Date,
+			adminEmail: string
+		): Promise<CopyTournamentResult> {
 			const start = fromCardRoomLocal(startsAt);
 			if (!start) return { ok: false, error: 'Enter the date and start time.' };
 
@@ -86,11 +109,15 @@ export function tournamentLifecycleOperations(db: D1Database) {
 				.prepare(
 					`INSERT INTO tournaments (${COPIED_COLUMNS}, starts_at, registration_deadline, created_at)
 					SELECT ${COPIED_COLUMNS}, ?, ?, ? FROM tournaments WHERE id = ?
-					RETURNING id`
+					RETURNING id, name`
 				)
 				.bind(start.toISOString(), deadline.toISOString(), now.toISOString(), id)
-				.first<{ id: number }>();
+				.first<{ id: number; name: string }>();
 			if (!row) return { ok: false, error: 'Tournament not found.' };
+			await logStatement(
+				db,
+				adminEntry(now, adminEmail, `Copied Tournament '${row.name}' into a new Draft`, { tournamentId: row.id })
+			).run();
 			return { ok: true, tournamentId: row.id };
 		}
 	};

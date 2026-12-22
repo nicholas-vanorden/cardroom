@@ -1,3 +1,4 @@
+import { actingAdmin } from '#lib/server/acting-admin.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { readResultsForm } from '#lib/server/results-form.ts';
 import { tournamentIdParam } from '#lib/server/tournament-id.ts';
@@ -14,15 +15,15 @@ export const load: PageServerLoad = async ({ params }) => {
 };
 
 export const actions: Actions = {
-	save: async ({ params, request }) => {
+	save: async ({ params, request, locals }) => {
 		const entries = readResultsForm(await request.formData());
-		const result = await cardRoom().saveResults(tournamentIdParam(params.id), entries, new Date());
+		const result = await cardRoom().saveResults(tournamentIdParam(params.id), entries, new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { error: result.error, entryErrors: result.entryErrors });
 		return { saved: true };
 	},
 
-	remove: async ({ params }) => {
-		await cardRoom().removeResults(tournamentIdParam(params.id));
+	remove: async ({ params, locals }) => {
+		await cardRoom().removeResults(tournamentIdParam(params.id), new Date(), actingAdmin(locals));
 		return { removed: true };
 	}
 };

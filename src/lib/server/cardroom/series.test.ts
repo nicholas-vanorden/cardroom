@@ -1,23 +1,23 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type WeeklyResultPlayerFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 /** Tuesday, Dec 15, 2026, 10:00 AM MST. */
 const now = new Date('2026-12-15T17:00:00Z');
 
 async function addWeeklyTournament(name = 'Sunday Noon', dayOfWeek = '0') {
-	const result = await createCardRoom(env.DB).addWeeklyTournament({
-		name,
-		dayOfWeek,
-		startTime: '12:00',
-		note: ''
-	});
+	const result = await createCardRoom(env.DB).addWeeklyTournament(
+		{ name, dayOfWeek, startTime: '12:00', note: '' },
+		new Date(),
+		ADMIN
+	);
 	if (!result.ok) throw new Error('expected a Weekly Tournament');
 	return result.weeklyTournament;
 }
 
 async function addPlayer(firstName: string, lastName: string) {
-	const result = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email: '' }, now);
+	const result = await createCardRoom(env.DB).addPlayer({ firstName, lastName, email: '' }, now, ADMIN);
 	if (!result.ok) throw new Error('expected a Player');
 	return result.player;
 }
@@ -32,7 +32,8 @@ async function post(weeklyTournamentId: number, date: string, players: WeeklyRes
 	const result = await createCardRoom(env.DB).saveWeeklyResult(
 		null,
 		{ weeklyTournamentId: String(weeklyTournamentId), date, players },
-		now
+		now,
+		ADMIN
 	);
 	if (!result.ok) throw new Error(`expected a Weekly Result, got ${JSON.stringify(result)}`);
 	return result.id;
@@ -52,7 +53,7 @@ describe('ending the current Series', () => {
 		const ada = await addPlayer('Ada', 'Lovelace');
 		const first = await post(sunday.id, '2026-12-13', [played(ada.id, '1')]);
 
-		expect(await room.endCurrentSeries(now)).toEqual({ ok: true });
+		expect(await room.endCurrentSeries(now, ADMIN)).toEqual({ ok: true });
 		const earlier = await post(monday.id, '2026-12-07', [played(ada.id)]);
 		const later = await post(monday.id, '2026-12-14', [played(ada.id)]);
 
@@ -67,10 +68,10 @@ describe('ending the current Series', () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 
-		const beforeAny = await room.endCurrentSeries(now);
+		const beforeAny = await room.endCurrentSeries(now, ADMIN);
 		const first = await post(sunday.id, '2026-12-13', [played(ada.id)]);
-		await room.endCurrentSeries(now);
-		const again = await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
+		const again = await room.endCurrentSeries(now, ADMIN);
 
 		expect(beforeAny).toEqual({ ok: false, error: 'No Series is current.' });
 		expect(again).toEqual({ ok: false, error: 'No Series is current.' });
@@ -84,10 +85,10 @@ describe('reopening a Series', () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 		const first = await post(sunday.id, '2026-12-06', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		const [series1] = await room.listSeries();
 
-		expect(await room.reopenSeries(series1.id)).toEqual({ ok: true });
+		expect(await room.reopenSeries(series1.id, new Date(), ADMIN)).toEqual({ ok: true });
 		const second = await post(sunday.id, '2026-12-13', [played(ada.id)]);
 
 		expect(await seriesMembership()).toEqual([[1, [second, first]]]);
@@ -98,13 +99,13 @@ describe('reopening a Series', () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 		const first = await post(sunday.id, '2026-12-06', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		const second = await post(sunday.id, '2026-12-13', [played(ada.id)]);
 		const series1 = (await room.listSeries()).find((s) => s.number === 1)!;
 
-		const whileCurrent = await room.reopenSeries(series1.id);
-		await room.endCurrentSeries(now);
-		const afterEnded = await room.reopenSeries(series1.id);
+		const whileCurrent = await room.reopenSeries(series1.id, new Date(), ADMIN);
+		await room.endCurrentSeries(now, ADMIN);
+		const afterEnded = await room.reopenSeries(series1.id, new Date(), ADMIN);
 
 		const refusal = {
 			ok: false,
@@ -129,11 +130,11 @@ describe('reopening a Series', () => {
 		await post(sunday.id, '2026-12-13', [played(ada.id)]);
 		const [series1] = await room.listSeries();
 
-		expect(await room.reopenSeries(series1.id)).toEqual({
+		expect(await room.reopenSeries(series1.id, new Date(), ADMIN)).toEqual({
 			ok: false,
 			error: 'Series 1 is already current.'
 		});
-		expect(await room.reopenSeries(999)).toEqual({
+		expect(await room.reopenSeries(999, new Date(), ADMIN)).toEqual({
 			ok: false,
 			error: 'Series not found.'
 		});
@@ -147,7 +148,7 @@ describe('a Weekly Result in an ended Series', () => {
 		const ada = await addPlayer('Ada', 'Lovelace');
 		const alan = await addPlayer('Alan', 'Turing');
 		const old = await post(sunday.id, '2026-12-06', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 
 		const whileNoneCurrent = await room.saveWeeklyResult(
 			old,
@@ -156,7 +157,8 @@ describe('a Weekly Result in an ended Series', () => {
 				date: '2026-12-06',
 				players: [played(ada.id, '1')]
 			},
-			now
+			now,
+			ADMIN
 		);
 		const newer = await post(sunday.id, '2026-12-13', [played(alan.id)]);
 		const whileNewerCurrent = await room.saveWeeklyResult(
@@ -166,7 +168,8 @@ describe('a Weekly Result in an ended Series', () => {
 				date: '2026-11-29',
 				players: [played(ada.id, '1'), played(alan.id, '2')]
 			},
-			now
+			now,
+			ADMIN
 		);
 
 		expect(whileNoneCurrent).toEqual({ ok: true, id: old });
@@ -200,9 +203,9 @@ describe('the Series Leaderboard shown by default', () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 		await post(sunday.id, '2026-11-29', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		await post(sunday.id, '2026-12-06', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		await post(sunday.id, '2026-12-13', [played(ada.id)]);
 
 		expect(await defaultSeries()).toEqual([3, true]);
@@ -213,9 +216,9 @@ describe('the Series Leaderboard shown by default', () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 		await post(sunday.id, '2026-12-06', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		await post(sunday.id, '2026-12-13', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 
 		expect(await defaultSeries()).toEqual([2, false]);
 	});
@@ -228,7 +231,7 @@ describe('the Series Leaderboard of a chosen Series', () => {
 		const ada = await addPlayer('Ada', 'Lovelace');
 		const alan = await addPlayer('Alan', 'Turing');
 		await post(sunday.id, '2026-12-06', [played(ada.id, '1'), played(alan.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		await post(sunday.id, '2026-12-13', [played(alan.id, '1')]);
 
 		const series1 = await room.getSeriesLeaderboard(1);
@@ -260,11 +263,11 @@ describe('listing Series', () => {
 		// Series 1 crosses a year end, and its Weekly Results are posted out of date order.
 		await post(sunday.id, '2026-01-11', [played(ada.id)]);
 		await post(sunday.id, '2025-12-28', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		await post(sunday.id, '2026-01-18', [played(ada.id)]);
 		await post(monday.id, '2026-03-30', [played(ada.id)]);
 		await post(sunday.id, '2026-02-01', [played(ada.id)]);
-		await room.endCurrentSeries(now);
+		await room.endCurrentSeries(now, ADMIN);
 		await post(sunday.id, '2026-12-13', [played(ada.id)]);
 
 		expect(await room.listSeries()).toEqual([
@@ -310,7 +313,8 @@ describe('listing Series', () => {
 				date: '2026-11-29',
 				players: [played(ada.id)]
 			},
-			now
+			now,
+			ADMIN
 		);
 
 		expect((await room.listSeries()).map((s) => s.label)).toEqual(['Series 1 · Nov 29 – Dec 6, 2026']);

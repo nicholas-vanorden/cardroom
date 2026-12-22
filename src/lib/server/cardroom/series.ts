@@ -1,3 +1,5 @@
+import { adminEntry, logStatement } from './log.ts';
+
 /** A Series, labelled by its number and the dates of its first and last Weekly Results. */
 export interface Series {
 	id: number;
@@ -83,25 +85,31 @@ export function seriesOperations(db: D1Database) {
 		 * Ends the current Series. The next Weekly Result posted, whatever its date, starts the next
 		 * Series (ADR 0006).
 		 */
-		async endCurrentSeries(now: Date): Promise<SeriesChangeResult> {
-			const { meta } = await db
-				.prepare(`UPDATE series SET ended_at = ? WHERE ended_at IS NULL`)
+		async endCurrentSeries(now: Date, adminEmail: string): Promise<SeriesChangeResult> {
+			const ended = await db
+				.prepare(`UPDATE series SET ended_at = ? WHERE ended_at IS NULL RETURNING number`)
 				.bind(now.toISOString())
-				.run();
-			return meta.changes === 1 ? { ok: true } : { ok: false, error: 'No Series is current.' };
+				.first<{ number: number }>();
+			if (!ended) return { ok: false, error: 'No Series is current.' };
+			await logStatement(db, adminEntry(now, adminEmail, `Ended Series ${ended.number}`)).run();
+			return { ok: true };
 		},
 
 		/** Makes an ended Series current again. Only the most recent Series, while none is current. */
-		async reopenSeries(id: number): Promise<SeriesChangeResult> {
-			const { meta } = await db
+		async reopenSeries(id: number, now: Date, adminEmail: string): Promise<SeriesChangeResult> {
+			const reopened = await db
 				.prepare(
 					`UPDATE series SET ended_at = NULL
 					WHERE id = ? AND number = (SELECT max(number) FROM series)
-						AND NOT EXISTS (SELECT 1 FROM series WHERE ended_at IS NULL)`
+						AND NOT EXISTS (SELECT 1 FROM series WHERE ended_at IS NULL)
+					RETURNING number`
 				)
 				.bind(id)
-				.run();
-			if (meta.changes === 1) return { ok: true };
+				.first<{ number: number }>();
+			if (reopened) {
+				await logStatement(db, adminEntry(now, adminEmail, `Reopened Series ${reopened.number}`)).run();
+				return { ok: true };
+			}
 
 			const series = await db
 				.prepare(

@@ -1,4 +1,5 @@
 import { formatCalendarDate } from '#lib/weekly.ts';
+import { adminEntry, logStatement } from './log.ts';
 import { PLAYER_COLUMNS, type PlayerRow } from './players.ts';
 
 export type MergePlayersResult = { ok: true } | { ok: false; error: string };
@@ -106,7 +107,12 @@ export function playerMergeOperations(db: D1Database) {
 		 * with nothing changed, when the move would give the survivor two of something they can
 		 * only have one of.
 		 */
-		async mergePlayers(duplicateId: number, survivorId: number): Promise<MergePlayersResult> {
+		async mergePlayers(
+			duplicateId: number,
+			survivorId: number,
+			now: Date,
+			adminEmail: string
+		): Promise<MergePlayersResult> {
 			if (duplicateId === survivorId) return { ok: false, error: 'Choose a different Player to merge into.' };
 			const { results: players } = await db
 				.prepare(`SELECT ${PLAYER_COLUMNS} FROM players WHERE id IN (?, ?)`)
@@ -134,7 +140,14 @@ export function playerMergeOperations(db: D1Database) {
 				// they have none, so the duplicate's email still finds them when it registers online.
 				db
 					.prepare(`UPDATE players SET email = coalesce(email, ?), phone = coalesce(phone, ?) WHERE id = ?`)
-					.bind(duplicate.email, duplicate.phone, survivorId)
+					.bind(duplicate.email, duplicate.phone, survivorId),
+				// Links only the survivor: the duplicate is gone.
+				logStatement(
+					db,
+					adminEntry(now, adminEmail, `Merged Player ${pair.duplicateName} into ${pair.survivorName}`, {
+						playerId: survivorId
+					})
+				)
 			]);
 			return { ok: true };
 		}

@@ -1,3 +1,5 @@
+import { adminEntry, logStatement } from './log.ts';
+
 /** Loose on purpose: something@something.something, with no spaces. */
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -163,7 +165,7 @@ export function playerOperations(db: D1Database) {
 		 * Adds a Player an Admin entered by hand, such as a walk-in. Their email and phone are
 		 * optional. Refused when another Player already has the email or the name.
 		 */
-		async addPlayer(fields: NewPlayerFields, now: Date): Promise<AddPlayerResult> {
+		async addPlayer(fields: NewPlayerFields, now: Date, adminEmail: string): Promise<AddPlayerResult> {
 			const parsed = parseDetails({ ...fields, phone: fields.phone ?? '' });
 			if (!parsed.ok) return parsed;
 			const { firstName, lastName, email, phone } = parsed.details;
@@ -197,7 +199,13 @@ export function playerOperations(db: D1Database) {
 				)
 				.bind(firstName, lastName, email, phone, now.toISOString())
 				.first<PlayerRow>();
-			if (row) return { ok: true, player: toPlayer(row) };
+			if (row) {
+				await logStatement(
+					db,
+					adminEntry(now, adminEmail, `Added Player ${firstName} ${lastName}`, { playerId: row.id })
+				).run();
+				return { ok: true, player: toPlayer(row) };
+			}
 			// Another request took the email between the check and the insert.
 			return (await emailTaken())!;
 		},
@@ -214,7 +222,7 @@ export function playerOperations(db: D1Database) {
 		 * leaves the name as it was (ignoring case) isn't checked, so a Player who shares a name
 		 * through online registration can still be edited.
 		 */
-		async updatePlayer(id: number, fields: PlayerFields): Promise<UpdatePlayerResult> {
+		async updatePlayer(id: number, fields: PlayerFields, now: Date, adminEmail: string): Promise<UpdatePlayerResult> {
 			const parsed = parseDetails(fields);
 			if (!parsed.ok) return parsed;
 			const { firstName, lastName, email, phone } = parsed.details;
@@ -254,6 +262,10 @@ export function playerOperations(db: D1Database) {
 				.bind(firstName, lastName, email, phone, id)
 				.first<PlayerRow>();
 			if (!row) return { ok: false, error: 'Player not found.' };
+			const previousName = `${current.first_name} ${current.last_name}`;
+			const name = `${firstName} ${lastName}`;
+			const message = name === previousName ? `Edited Player ${name}` : `Renamed Player ${previousName} to ${name}`;
+			await logStatement(db, adminEntry(now, adminEmail, message, { playerId: id })).run();
 			return { ok: true, player: toPlayer(row) };
 		},
 

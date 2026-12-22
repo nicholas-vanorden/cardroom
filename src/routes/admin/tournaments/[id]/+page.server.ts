@@ -1,4 +1,5 @@
 import { addRegistrationAction, removeRegistrationAction } from '#lib/server/admin-registration-form.ts';
+import { actingAdmin } from '#lib/server/acting-admin.ts';
 import { cardRoom } from '#lib/server/card-room.ts';
 import { tournamentIdParam } from '#lib/server/tournament-id.ts';
 import { copyStartSuggestion } from '#lib/time.ts';
@@ -25,31 +26,32 @@ export const load: PageServerLoad = async ({ params }) => {
 };
 
 export const actions: Actions = {
-	publish: async ({ params }) => {
-		const result = await cardRoom().publishTournament(tournamentIdParam(params.id));
+	publish: async ({ params, locals }) => {
+		const result = await cardRoom().publishTournament(tournamentIdParam(params.id), new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { error: result.error });
 		return { published: true };
 	},
 
-	copy: async ({ params, request }) => {
+	copy: async ({ params, request, locals }) => {
 		const startsAt = (await request.formData()).get('startsAt');
 		const result = await cardRoom().copyTournament(
 			tournamentIdParam(params.id),
 			typeof startsAt === 'string' ? startsAt : '',
-			new Date()
+			new Date(),
+			actingAdmin(locals)
 		);
 		if (!result.ok) return fail(400, { copyError: result.error, copyStartsAt: startsAt });
 		redirect(303, `/admin/tournaments/${result.tournamentId}`);
 	},
 
-	cancel: async ({ params }) => {
-		const result = await cardRoom().cancelTournament(tournamentIdParam(params.id), new Date());
+	cancel: async ({ params, locals }) => {
+		const result = await cardRoom().cancelTournament(tournamentIdParam(params.id), new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { error: result.error });
 		return { cancelled: true };
 	},
 
-	delete: async ({ params }) => {
-		const result = await cardRoom().deleteDraft(tournamentIdParam(params.id));
+	delete: async ({ params, locals }) => {
+		const result = await cardRoom().deleteDraft(tournamentIdParam(params.id), new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { error: result.error });
 		redirect(303, '/admin');
 	},

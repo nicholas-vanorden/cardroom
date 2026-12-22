@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the Registration Deadline. */
@@ -35,14 +36,14 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 }
 
 async function createDraft(overrides: Partial<TournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created);
+	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
 	return result.tournament;
 }
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const tournament = await createDraft(overrides);
-	await createCardRoom(env.DB).publishTournament(tournament.id);
+	await createCardRoom(env.DB).publishTournament(tournament.id, new Date(), ADMIN);
 	return tournament;
 }
 
@@ -75,7 +76,8 @@ describe('an Admin adding a Registration for a phone-in', () => {
 			tournament.id,
 			phoneIn('Ada'),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
@@ -99,7 +101,8 @@ describe('the Seat Limit', () => {
 			tournament.id,
 			phoneIn('Ada'),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'waitlisted', waitlistPosition: 2 });
@@ -112,7 +115,7 @@ describe('the Seat Limit', () => {
 		await room.register(tournament.id, online('seated@example.com'), beforeDeadline);
 		await room.register(tournament.id, online('waiting@example.com'), beforeDeadline);
 
-		const result = await room.addRegistration(tournament.id, phoneIn('Ada'), { overSeatLimit: true }, beforeDeadline);
+		const result = await room.addRegistration(tournament.id, phoneIn('Ada'), { overSeatLimit: true }, beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
 		expect(await lineup(tournament.id)).toEqual(['confirmed: seated', 'confirmed: Ada', 'waitlisted: waiting']);
@@ -131,7 +134,8 @@ describe('matching a Player by email', () => {
 			tournament.id,
 			phoneIn('Ada', { lastName: 'Lovelace', email: ' ADA@example.com ', phone: '406-555-0100' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
@@ -157,7 +161,8 @@ describe('matching a Player by email', () => {
 			tournament.id,
 			phoneIn('Ada', { email: 'ada@example.com' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		const [registration] = await room.listRegistrations(tournament.id);
@@ -174,7 +179,8 @@ describe('matching a Player by email', () => {
 			tournament.id,
 			phoneIn('Ada', { email: 'ada@example.com' }),
 			{ overSeatLimit: true },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'already registered', status: 'waitlisted', waitlistPosition: 1 });
@@ -190,7 +196,8 @@ describe('matching a Player by email', () => {
 			tournament.id,
 			{ firstName: ' ', lastName: '', email: 'not-an-email', phone: '' },
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -213,14 +220,15 @@ describe('the name rule for a Player entered by hand', () => {
 	it('refuses a new Player whose name another Player has, ignoring case and spaces, and adds nothing', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		const added = await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		const added = await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created, ADMIN);
 		if (!added.ok) throw new Error('expected a Player');
 
 		const result = await room.addRegistration(
 			tournament.id,
 			phoneIn(' nick', { lastName: 'SMITH  ' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -235,15 +243,16 @@ describe('the name rule for a Player entered by hand', () => {
 	it('refuses renaming the Player an email belongs to into another Player\'s name', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		const nick = await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		const nick = await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created, ADMIN);
 		if (!nick.ok) throw new Error('expected a Player');
-		await room.addPlayer({ firstName: 'Nick', lastName: 'S', email: 'nick@example.com' }, created);
+		await room.addPlayer({ firstName: 'Nick', lastName: 'S', email: 'nick@example.com' }, created, ADMIN);
 
 		const result = await room.addRegistration(
 			tournament.id,
 			phoneIn('Nick', { lastName: 'Smith', email: 'nick@example.com' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'invalid', errors: { lastName: nameTaken }, clashes: { lastName: nick.player } });
@@ -253,13 +262,14 @@ describe('the name rule for a Player entered by hand', () => {
 	it('lets an email\'s Player keep their own name', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com' }, created);
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com' }, created, ADMIN);
 
 		const result = await room.addRegistration(
 			tournament.id,
 			phoneIn('nick', { lastName: 'smith', email: 'nick@example.com' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
@@ -268,7 +278,7 @@ describe('the name rule for a Player entered by hand', () => {
 	it('lets an email\'s Player keep a name they already share through online registration', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created, ADMIN);
 		await room.register(
 			tournament.id,
 			{ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '' },
@@ -280,7 +290,8 @@ describe('the name rule for a Player entered by hand', () => {
 			later.id,
 			phoneIn('Nick', { lastName: 'Smith', email: 'nick@example.com' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
@@ -289,13 +300,14 @@ describe('the name rule for a Player entered by hand', () => {
 	it('allows the same first name with another last name or initial', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created);
+		await room.addPlayer({ firstName: 'Nick', lastName: 'Smith', email: '' }, created, ADMIN);
 
 		const result = await room.addRegistration(
 			tournament.id,
 			phoneIn('Nick', { lastName: 'S' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
@@ -306,14 +318,15 @@ describe('picking an existing Player', () => {
 	it('registers that Player, without changing their details', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		const added = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: '' }, created);
+		const added = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: '' }, created, ADMIN);
 		if (!added.ok) throw new Error('expected a Player');
 
 		const result = await room.addRegistration(
 			tournament.id,
 			{ playerId: added.player.id },
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'confirmed' });
@@ -323,10 +336,10 @@ describe('picking an existing Player', () => {
 	it('sends a confirmation when the picked Player has an email', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		const added = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: 'grace@example.com' }, created);
+		const added = await room.addPlayer({ firstName: 'Grace', lastName: 'Hopper', email: 'grace@example.com' }, created, ADMIN);
 		if (!added.ok) throw new Error('expected a Player');
 
-		await room.addRegistration(tournament.id, { playerId: added.player.id }, { overSeatLimit: false }, beforeDeadline);
+		await room.addRegistration(tournament.id, { playerId: added.player.id }, { overSeatLimit: false }, beforeDeadline, ADMIN);
 
 		expect(await unsentEmails()).toEqual(['confirmation: grace@example.com']);
 	});
@@ -335,7 +348,7 @@ describe('picking an existing Player', () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
 
-		const result = await room.addRegistration(tournament.id, { playerId: 9999 }, { overSeatLimit: false }, beforeDeadline);
+		const result = await room.addRegistration(tournament.id, { playerId: 9999 }, { overSeatLimit: false }, beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ outcome: 'player not found' });
 		expect(await lineup(tournament.id)).toEqual([]);
@@ -347,10 +360,10 @@ describe('when an Admin can add Registrations', () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
 
-		expect(await room.addRegistration(tournament.id, phoneIn('Late'), { overSeatLimit: false }, afterDeadline)).toEqual({
+		expect(await room.addRegistration(tournament.id, phoneIn('Late'), { overSeatLimit: false }, afterDeadline, ADMIN)).toEqual({
 			outcome: 'confirmed'
 		});
-		expect(await room.addRegistration(tournament.id, phoneIn('Door'), { overSeatLimit: false }, afterStart)).toEqual({
+		expect(await room.addRegistration(tournament.id, phoneIn('Door'), { overSeatLimit: false }, afterStart, ADMIN)).toEqual({
 			outcome: 'confirmed'
 		});
 		expect(await lineup(tournament.id)).toEqual(['confirmed: Late', 'confirmed: Door']);
@@ -360,10 +373,10 @@ describe('when an Admin can add Registrations', () => {
 		const room = createCardRoom(env.DB);
 		const draft = await createDraft();
 		const cancelled = await createPublished();
-		await room.cancelTournament(cancelled.id, beforeDeadline);
+		await room.cancelTournament(cancelled.id, beforeDeadline, ADMIN);
 
 		for (const id of [draft.id, cancelled.id, 9999]) {
-			expect(await room.addRegistration(id, phoneIn('Ada'), { overSeatLimit: false }, beforeDeadline)).toEqual({
+			expect(await room.addRegistration(id, phoneIn('Ada'), { overSeatLimit: false }, beforeDeadline, ADMIN)).toEqual({
 				outcome: 'closed'
 			});
 		}
@@ -393,7 +406,8 @@ describe('an Admin removing a Registration', () => {
 		const result = await room.removeRegistration(
 			tournament.id,
 			await registrationOf(tournament.id, 'seated'),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -412,13 +426,15 @@ describe('an Admin removing a Registration', () => {
 			tournament.id,
 			phoneIn('Ada', { phone: '406-555-0100' }),
 			{ overSeatLimit: false },
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		const result = await room.removeRegistration(
 			tournament.id,
 			await registrationOf(tournament.id, 'seated'),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -438,7 +454,8 @@ describe('an Admin removing a Registration', () => {
 		const result = await room.removeRegistration(
 			tournament.id,
 			await registrationOf(tournament.id, 'seated'),
-			afterDeadline
+			afterDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'removed', promoted: [] });
@@ -454,7 +471,8 @@ describe('an Admin removing a Registration', () => {
 		const result = await room.removeRegistration(
 			tournament.id,
 			await registrationOf(tournament.id, 'seated'),
-			afterStart
+			afterStart,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'removed', promoted: [] });
@@ -471,7 +489,8 @@ describe('an Admin removing a Registration', () => {
 		const result = await room.removeRegistration(
 			tournament.id,
 			await registrationOf(tournament.id, 'first'),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'removed', promoted: [] });
@@ -483,9 +502,9 @@ describe('an Admin removing a Registration', () => {
 		const tournament = await createPublished();
 		await room.register(tournament.id, online('seated@example.com'), beforeDeadline);
 		const id = await registrationOf(tournament.id, 'seated');
-		await room.removeRegistration(tournament.id, id, beforeDeadline);
+		await room.removeRegistration(tournament.id, id, beforeDeadline, ADMIN);
 
-		expect(await room.removeRegistration(tournament.id, id, beforeDeadline)).toEqual({ outcome: 'already cancelled' });
+		expect(await room.removeRegistration(tournament.id, id, beforeDeadline, ADMIN)).toEqual({ outcome: 'already cancelled' });
 	});
 
 	it('is not found for an unknown Registration or one in another Tournament', async () => {
@@ -495,8 +514,8 @@ describe('an Admin removing a Registration', () => {
 		await room.register(other.id, online('seated@example.com'), beforeDeadline);
 		const id = await registrationOf(other.id, 'seated');
 
-		expect(await room.removeRegistration(tournament.id, id, beforeDeadline)).toEqual({ outcome: 'not found' });
-		expect(await room.removeRegistration(tournament.id, 9999, beforeDeadline)).toEqual({ outcome: 'not found' });
+		expect(await room.removeRegistration(tournament.id, id, beforeDeadline, ADMIN)).toEqual({ outcome: 'not found' });
+		expect(await room.removeRegistration(tournament.id, 9999, beforeDeadline, ADMIN)).toEqual({ outcome: 'not found' });
 		expect(await lineup(other.id)).toEqual(['confirmed: seated']);
 	});
 
@@ -505,12 +524,13 @@ describe('an Admin removing a Registration', () => {
 		const tournament = await createPublished({ seatLimit: '1' });
 		await room.register(tournament.id, online('seated@example.com'), beforeDeadline);
 		await room.register(tournament.id, online('waiting@example.com'), beforeDeadline);
-		await room.cancelTournament(tournament.id, beforeDeadline);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
 
 		const result = await room.removeRegistration(
 			tournament.id,
 			await registrationOf(tournament.id, 'seated'),
-			beforeDeadline
+			beforeDeadline,
+			ADMIN
 		);
 
 		expect(result).toEqual({ outcome: 'tournament cancelled' });
@@ -525,7 +545,7 @@ describe('moving up after an Admin confirmed beyond the Seat Limit', () => {
 		await room.register(tournament.id, online('one@example.com'), beforeDeadline);
 		await room.register(tournament.id, online('two@example.com'), beforeDeadline);
 		await room.register(tournament.id, online('waiting@example.com'), beforeDeadline);
-		await room.addRegistration(tournament.id, phoneIn('Extra'), { overSeatLimit: true }, beforeDeadline);
+		await room.addRegistration(tournament.id, phoneIn('Extra'), { overSeatLimit: true }, beforeDeadline, ADMIN);
 		const cancelLink = (await room.listUnsentEmails()).find((e) => e.recipient === 'one@example.com');
 		if (cancelLink?.kind !== 'confirmation') throw new Error('no confirmation');
 
@@ -536,7 +556,7 @@ describe('moving up after an Admin confirmed beyond the Seat Limit', () => {
 		expect(await lineup(tournament.id)).toEqual(['confirmed: two', 'confirmed: Extra', 'waitlisted: waiting']);
 
 		// Two confirmed in two seats: a removal leaves one, so one moves up.
-		const result = await room.removeRegistration(tournament.id, await registrationOf(tournament.id, 'Extra'), beforeDeadline);
+		const result = await room.removeRegistration(tournament.id, await registrationOf(tournament.id, 'Extra'), beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ outcome: 'removed', promoted: [expect.objectContaining({ firstName: 'waiting' })] });
 		expect(await lineup(tournament.id)).toEqual(['confirmed: two', 'confirmed: waiting']);
@@ -547,10 +567,10 @@ describe('moving up after an Admin confirmed beyond the Seat Limit', () => {
 		const tournament = await createPublished({ seatLimit: '1' });
 		await room.register(tournament.id, online('seated@example.com'), beforeDeadline);
 		await room.register(tournament.id, online('waiting@example.com'), beforeDeadline);
-		await room.addRegistration(tournament.id, phoneIn('Extra'), { overSeatLimit: true }, beforeDeadline);
-		await room.addRegistration(tournament.id, phoneIn('Another'), { overSeatLimit: true }, beforeDeadline);
+		await room.addRegistration(tournament.id, phoneIn('Extra'), { overSeatLimit: true }, beforeDeadline, ADMIN);
+		await room.addRegistration(tournament.id, phoneIn('Another'), { overSeatLimit: true }, beforeDeadline, ADMIN);
 
-		const result = await room.removeRegistration(tournament.id, await registrationOf(tournament.id, 'seated'), beforeDeadline);
+		const result = await room.removeRegistration(tournament.id, await registrationOf(tournament.id, 'seated'), beforeDeadline, ADMIN);
 
 		expect(result).toEqual({ outcome: 'removed', promoted: [] });
 		expect(await lineup(tournament.id)).toEqual(['confirmed: Extra', 'confirmed: Another', 'waitlisted: waiting']);

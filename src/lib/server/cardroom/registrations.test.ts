@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type RegistrationFields, type TournamentFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const created = new Date('2026-12-01T18:00:00Z');
 /** 11:00 AM MST on Dec 10, well before the default Registration Deadline. */
@@ -30,14 +31,14 @@ function tournamentFields(overrides: Partial<TournamentFields> = {}): Tournament
 }
 
 async function createDraft(overrides: Partial<TournamentFields> = {}) {
-	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created);
+	const result = await createCardRoom(env.DB).createTournament(tournamentFields(overrides), created, ADMIN);
 	if (!result.ok) throw new Error(`expected a draft, got ${JSON.stringify(result.errors)}`);
 	return result.tournament;
 }
 
 async function createPublished(overrides: Partial<TournamentFields> = {}) {
 	const tournament = await createDraft(overrides);
-	await createCardRoom(env.DB).publishTournament(tournament.id);
+	await createCardRoom(env.DB).publishTournament(tournament.id, new Date(), ADMIN);
 	return tournament;
 }
 
@@ -353,7 +354,7 @@ describe('registering online with a name another Player has', () => {
 	it('is never refused, and creates a separate Player for the new email', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: '' }, created);
+		await room.addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: '' }, created, ADMIN);
 
 		const result = await room.register(tournament.id, player({ firstName: ' ADA ', lastName: 'lovelace' }), beforeDeadline);
 
@@ -364,8 +365,8 @@ describe('registering online with a name another Player has', () => {
 	it('is not refused when it renames the Player an email belongs to', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: '' }, created);
-		await room.addPlayer({ firstName: 'Ada', lastName: 'L', email: 'ada@example.com' }, created);
+		await room.addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: '' }, created, ADMIN);
+		await room.addPlayer({ firstName: 'Ada', lastName: 'L', email: 'ada@example.com' }, created, ADMIN);
 
 		const result = await room.register(tournament.id, player(), beforeDeadline);
 
@@ -402,7 +403,7 @@ describe('whether any Tournament is taking online Registrations', () => {
 	it('is false for a Cancelled Tournament', async () => {
 		const room = createCardRoom(env.DB);
 		const tournament = await createPublished();
-		await room.cancelTournament(tournament.id, beforeDeadline);
+		await room.cancelTournament(tournament.id, beforeDeadline, ADMIN);
 
 		expect(await room.hasOpenRegistration(beforeDeadline)).toBe(false);
 	});

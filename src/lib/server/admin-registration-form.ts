@@ -1,4 +1,5 @@
 import { fail, type RequestEvent } from '@sveltejs/kit';
+import { actingAdmin } from './acting-admin.ts';
 import { cardRoom } from './card-room.ts';
 import type {
 	AdminRegistrant,
@@ -46,7 +47,7 @@ function readRegistrant(form: FormData): AdminRegistrant {
 }
 
 /** The form action that adds a Registration to the Tournament in the route. */
-export async function addRegistrationAction({ params, request }: RequestEvent<{ id: string }>) {
+export async function addRegistrationAction({ params, request, locals }: RequestEvent<{ id: string }>) {
 	const form = await request.formData();
 	const registrant = readRegistrant(form);
 	const name =
@@ -55,7 +56,8 @@ export async function addRegistrationAction({ params, request }: RequestEvent<{ 
 		tournamentIdParam(params.id),
 		registrant,
 		{ overSeatLimit: form.get('overSeatLimit') === 'on' },
-		new Date()
+		new Date(),
+		actingAdmin(locals)
 	);
 
 	switch (result.outcome) {
@@ -84,12 +86,13 @@ export async function addRegistrationAction({ params, request }: RequestEvent<{ 
 }
 
 /** The form action that removes a Registration from the Tournament in the route. */
-export async function removeRegistrationAction({ params, request }: RequestEvent<{ id: string }>) {
+export async function removeRegistrationAction({ params, request, locals }: RequestEvent<{ id: string }>) {
 	const form = await request.formData();
 	const result = await cardRoom().removeRegistration(
 		tournamentIdParam(params.id),
 		idField(form, 'registrationId'),
-		new Date()
+		new Date(),
+		actingAdmin(locals)
 	);
 
 	switch (result.outcome) {

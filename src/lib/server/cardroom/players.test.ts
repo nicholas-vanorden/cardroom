@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createCardRoom, type NewPlayerFields, type PlayerFields } from './index.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const now = new Date('2026-12-18T16:00:00Z');
 
@@ -9,14 +10,14 @@ function newPlayer(overrides: Partial<NewPlayerFields> = {}): NewPlayerFields {
 }
 
 async function addPlayer(overrides: Partial<NewPlayerFields> = {}) {
-	const result = await createCardRoom(env.DB).addPlayer(newPlayer(overrides), now);
+	const result = await createCardRoom(env.DB).addPlayer(newPlayer(overrides), now, ADMIN);
 	if (!result.ok) throw new Error(`expected a Player, got ${JSON.stringify(result.errors)}`);
 	return result.player;
 }
 
 describe('adding a Player by hand', () => {
 	it('needs only a first and last name, as for a walk-in', async () => {
-		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: ' Grace ', lastName: ' Hopper ' }), now);
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: ' Grace ', lastName: ' Hopper ' }), now, ADMIN);
 
 		expect(result).toEqual({
 			ok: true,
@@ -25,7 +26,7 @@ describe('adding a Player by hand', () => {
 	});
 
 	it('requires a first and last name', async () => {
-		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: ' ', lastName: '' }), now);
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: ' ', lastName: '' }), now, ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -46,7 +47,7 @@ describe('adding a Player by hand', () => {
 	});
 
 	it('refuses an email that is not valid', async () => {
-		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ email: 'grace at example' }), now);
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ email: 'grace at example' }), now, ADMIN);
 
 		expect(result).toEqual({ ok: false, errors: { email: 'Enter a valid email address, or leave it blank.' } });
 	});
@@ -56,7 +57,8 @@ describe('adding a Player by hand', () => {
 
 		const result = await createCardRoom(env.DB).addPlayer(
 			newPlayer({ firstName: 'Ada', lastName: 'King', email: 'ADA@example.com' }),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -69,7 +71,7 @@ describe('adding a Player by hand', () => {
 	it('refuses a name another Player already has, ignoring case and surrounding spaces', async () => {
 		const nick = await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
 
-		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: 'nick  ', lastName: ' SMITH' }), now);
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: 'nick  ', lastName: ' SMITH' }), now, ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -87,7 +89,8 @@ describe('adding a Player by hand', () => {
 
 		const result = await createCardRoom(env.DB).addPlayer(
 			newPlayer({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com' }),
-			now
+			now,
+			ADMIN
 		);
 
 		expect(result).toMatchObject({ ok: false, clashes: { lastName: { firstName: 'Nick', lastName: 'Smith' } } });
@@ -96,7 +99,7 @@ describe('adding a Player by hand', () => {
 	it('allows the same first name with a different last name or initial', async () => {
 		await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
 
-		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: 'Nick', lastName: 'S' }), now);
+		const result = await createCardRoom(env.DB).addPlayer(newPlayer({ firstName: 'Nick', lastName: 'S' }), now, ADMIN);
 
 		expect(result.ok).toBe(true);
 	});
@@ -160,7 +163,9 @@ describe('editing a Player', () => {
 
 		const result = await room.updatePlayer(
 			player.id,
-			details({ firstName: ' Grace ', lastName: ' Hopper ', email: ' Grace@Navy.MIL ', phone: ' 406-555-0101 ' })
+			details({ firstName: ' Grace ', lastName: ' Hopper ', email: ' Grace@Navy.MIL ', phone: ' 406-555-0101 ' }),
+			new Date(),
+			ADMIN
 		);
 
 		const edited = { id: player.id, firstName: 'Grace', lastName: 'Hopper', email: 'grace@navy.mil', phone: '406-555-0101' };
@@ -173,7 +178,9 @@ describe('editing a Player', () => {
 
 		const result = await createCardRoom(env.DB).updatePlayer(
 			player.id,
-			details({ firstName: ' ', lastName: '', email: 'grace at navy' })
+			details({ firstName: ' ', lastName: '', email: 'grace at navy' }),
+			new Date(),
+			ADMIN
 		);
 
 		expect(result).toEqual({
@@ -190,7 +197,7 @@ describe('editing a Player', () => {
 		const room = createCardRoom(env.DB);
 		const player = await addPlayer({ email: 'grace@navy.mil' });
 
-		await room.updatePlayer(player.id, details({ email: ' ', phone: ' ' }));
+		await room.updatePlayer(player.id, details({ email: ' ', phone: ' ' }), new Date(), ADMIN);
 
 		expect(await room.getPlayer(player.id)).toMatchObject({ email: null, phone: null });
 	});
@@ -200,7 +207,7 @@ describe('editing a Player', () => {
 		const ada = await addPlayer({ firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' });
 		const grace = await addPlayer({ email: 'grace@navy.mil' });
 
-		const result = await room.updatePlayer(grace.id, details({ email: 'ADA@example.com' }));
+		const result = await room.updatePlayer(grace.id, details({ email: 'ADA@example.com' }), new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -215,7 +222,7 @@ describe('editing a Player', () => {
 	it('keeps a Player\'s own email when only their name changes', async () => {
 		const player = await addPlayer({ email: 'grace@navy.mil' });
 
-		const result = await createCardRoom(env.DB).updatePlayer(player.id, details({ firstName: 'Amazing', email: 'grace@navy.mil' }));
+		const result = await createCardRoom(env.DB).updatePlayer(player.id, details({ firstName: 'Amazing', email: 'grace@navy.mil' }), new Date(), ADMIN);
 
 		expect(result).toMatchObject({ ok: true, player: { firstName: 'Amazing', email: 'grace@navy.mil' } });
 	});
@@ -225,7 +232,7 @@ describe('editing a Player', () => {
 		const nick = await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
 		const other = await addPlayer({ firstName: 'Nick', lastName: 'S' });
 
-		const result = await room.updatePlayer(other.id, details({ firstName: ' NICK', lastName: 'smith ' }));
+		const result = await room.updatePlayer(other.id, details({ firstName: ' NICK', lastName: 'smith ' }), new Date(), ADMIN);
 
 		expect(result).toEqual({
 			ok: false,
@@ -242,7 +249,7 @@ describe('editing a Player', () => {
 		const room = createCardRoom(env.DB);
 		const player = await addPlayer({ firstName: 'nick', lastName: 'smith' });
 
-		const result = await room.updatePlayer(player.id, details({ firstName: 'Nick', lastName: 'Smith' }));
+		const result = await room.updatePlayer(player.id, details({ firstName: 'Nick', lastName: 'Smith' }), new Date(), ADMIN);
 
 		expect(result).toMatchObject({ ok: true, player: { firstName: 'Nick', lastName: 'Smith' } });
 	});
@@ -256,10 +263,11 @@ describe('editing a Player', () => {
 				dealerAppreciationChips: '', dealerAppreciationWithRebuys: false, startingChips: '20000', notes: '',
 				seatLimit: '40', showRegistrantNames: false, countsTowardLeaderboard: true
 			},
-			now
+			now,
+			ADMIN
 		);
 		if (!tournament.ok) throw new Error('expected a draft');
-		await room.publishTournament(tournament.tournament.id);
+		await room.publishTournament(tournament.tournament.id, new Date(), ADMIN);
 		await addPlayer({ firstName: 'Nick', lastName: 'Smith' });
 		await room.register(
 			tournament.tournament.id,
@@ -270,14 +278,16 @@ describe('editing a Player', () => {
 
 		const result = await room.updatePlayer(
 			online.id,
-			details({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '406-555-0101' })
+			details({ firstName: 'Nick', lastName: 'Smith', email: 'nick@example.com', phone: '406-555-0101' }),
+			new Date(),
+			ADMIN
 		);
 
 		expect(result).toMatchObject({ ok: true, player: { phone: '406-555-0101' } });
 	});
 
 	it('reports a Player who does not exist', async () => {
-		expect(await createCardRoom(env.DB).updatePlayer(999, details())).toEqual({ ok: false, error: 'Player not found.' });
+		expect(await createCardRoom(env.DB).updatePlayer(999, details(), new Date(), ADMIN)).toEqual({ ok: false, error: 'Player not found.' });
 	});
 });
 

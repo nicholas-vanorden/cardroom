@@ -1,3 +1,5 @@
+import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
+
 /** What an Admin enters for a Weekly Tournament, as the admin form submits it. */
 export interface WeeklyTournamentFields {
 	name: string;
@@ -114,7 +116,11 @@ export function weeklyTournaments(db: D1Database) {
 
 	return {
 		/** Adds a Weekly Tournament from what an Admin entered, or reports what's wrong with it. */
-		async addWeeklyTournament(fields: WeeklyTournamentFields): Promise<SaveWeeklyTournamentResult> {
+		async addWeeklyTournament(
+			fields: WeeklyTournamentFields,
+			now: Date,
+			adminEmail: string
+		): Promise<SaveWeeklyTournamentResult> {
 			const parsed = parseWeeklyTournamentFields(fields);
 			if (!parsed.ok) return parsed;
 			const w = parsed.settings;
@@ -126,13 +132,16 @@ export function weeklyTournaments(db: D1Database) {
 				)
 				.bind(w.name, w.dayOfWeek, w.startTime, w.note)
 				.first<WeeklyTournamentRow>();
+			await logStatement(db, adminEntry(now, adminEmail, `Added Weekly Tournament '${w.name}'`)).run();
 			return { ok: true, weeklyTournament: toWeeklyTournament(row!) };
 		},
 
 		/** Changes a Weekly Tournament's name, day, start time and note. */
 		async editWeeklyTournament(
 			id: number,
-			fields: WeeklyTournamentFields
+			fields: WeeklyTournamentFields,
+			now: Date,
+			adminEmail: string
 		): Promise<EditWeeklyTournamentResult> {
 			const parsed = parseWeeklyTournamentFields(fields);
 			if (!parsed.ok) return parsed;
@@ -146,6 +155,7 @@ export function weeklyTournaments(db: D1Database) {
 				.bind(w.name, w.dayOfWeek, w.startTime, w.note, id)
 				.first<WeeklyTournamentRow>();
 			if (!row) return { ok: false, error: NOT_FOUND };
+			await logStatement(db, adminEntry(now, adminEmail, `Edited Weekly Tournament '${w.name}'`)).run();
 			return { ok: true, weeklyTournament: toWeeklyTournament(row) };
 		},
 
@@ -153,8 +163,12 @@ export function weeklyTournaments(db: D1Database) {
 		 * Removes a Weekly Tournament. One with Weekly Results is retired, so its Points still count;
 		 * one with none is deleted.
 		 */
-		async removeWeeklyTournament(id: number): Promise<RemoveWeeklyTournamentResult> {
-			const [retired, deleted] = await db.batch<{ name: string }>([
+		async removeWeeklyTournament(id: number, now: Date, adminEmail: string): Promise<RemoveWeeklyTournamentResult> {
+			const found = await db.prepare(`SELECT name FROM weekly_tournaments WHERE id = ?`).bind(id).first<{ name: string }>();
+			if (!found) return { ok: false, error: NOT_FOUND };
+			const logged = (message: string) => logStatementIfChanged(db, adminEntry(now, adminEmail, message));
+
+			const [retired, , deleted] = await db.batch<{ name: string }>([
 				db
 					.prepare(
 						`UPDATE weekly_tournaments SET retired = 1
@@ -162,13 +176,15 @@ export function weeklyTournaments(db: D1Database) {
 						RETURNING name`
 					)
 					.bind(id),
+				logged(`Retired Weekly Tournament '${found.name}'`),
 				db
 					.prepare(
 						`DELETE FROM weekly_tournaments
 						WHERE id = ? AND NOT EXISTS (SELECT 1 FROM weekly_results r WHERE r.weekly_tournament_id = weekly_tournaments.id)
 						RETURNING name`
 					)
-					.bind(id)
+					.bind(id),
+				logged(`Deleted Weekly Tournament '${found.name}'`)
 			]);
 			if (retired.results[0]) return { ok: true, removed: 'retired', name: retired.results[0].name };
 			if (deleted.results[0]) return { ok: true, removed: 'deleted', name: deleted.results[0].name };
@@ -176,12 +192,19 @@ export function weeklyTournaments(db: D1Database) {
 		},
 
 		/** Restores a Retired Weekly Tournament, putting it back on the public page and open to new Weekly Results. */
-		async restoreWeeklyTournament(id: number): Promise<RestoreWeeklyTournamentResult> {
-			const { meta } = await db
-				.prepare(`UPDATE weekly_tournaments SET retired = 0 WHERE id = ? AND retired = 1`)
+		async restoreWeeklyTournament(
+			id: number,
+			now: Date,
+			adminEmail: string
+		): Promise<RestoreWeeklyTournamentResult> {
+			const restored = await db
+				.prepare(`UPDATE weekly_tournaments SET retired = 0 WHERE id = ? AND retired = 1 RETURNING name`)
 				.bind(id)
-				.run();
-			if (meta.changes === 1) return { ok: true };
+				.first<{ name: string }>();
+			if (restored) {
+				await logStatement(db, adminEntry(now, adminEmail, `Restored Weekly Tournament '${restored.name}'`)).run();
+				return { ok: true };
+			}
 
 			const row = await db.prepare(`SELECT name FROM weekly_tournaments WHERE id = ?`).bind(id).first<{ name: string }>();
 			return { ok: false, error: row ? `${row.name} isn’t Retired.` : NOT_FOUND };

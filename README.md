@@ -50,7 +50,7 @@ A custom domain still needs to be bought. Until then, development runs locally a
 
 ## Development
 
-Requires Node.js 22.18+ (22.23+ to get version 1.x of the `cf` CLI) and **npm 11** (`npm install -g npm@11`). npm 10 crashes while resolving this project's dependencies, and only npm 11 reads the `allowScripts` approvals in `package.json`.
+Requires Node.js 22.19+ (the `cf` CLI 1.x needs it) and **npm 11** (`npm install -g npm@11`). npm 10 crashes while resolving this project's dependencies, and only npm 11 reads the `allowScripts` approvals in `package.json`.
 
 ```sh
 npm install

@@ -81,7 +81,14 @@ interface LogRow {
 	related_player_id: number | null;
 }
 
-const LOG_COLUMNS = 'id, at, kind, level, actor, message, tournament_id, player_id, related_player_id';
+/**
+ * A listed entry's columns. Its ids have no foreign keys (ADR 0009), so each link is given only
+ * while its Tournament or Player still exists; the stored id is kept as it was.
+ */
+const LISTED_COLUMNS = `id, at, kind, level, actor, message,
+	(SELECT t.id FROM tournaments t WHERE t.id = log_entries.tournament_id) AS tournament_id,
+	(SELECT p.id FROM players p WHERE p.id = log_entries.player_id) AS player_id,
+	(SELECT p.id FROM players p WHERE p.id = log_entries.related_player_id) AS related_player_id`;
 
 function toLogEntry(row: LogRow): LogEntry {
 	return {
@@ -200,7 +207,7 @@ export function logOperations(db: D1Database) {
 		/**
 		 * A page of the Log, newest first, filtered by kind, minimum level and text. Pages are
 		 * found by `at` and then `id`, so entries made at the same moment are neither skipped nor
-		 * repeated.
+		 * repeated. A Tournament or Player link that no longer exists comes back as null.
 		 */
 		async listLog(options: ListLogOptions): Promise<LogPage> {
 			const { before, limit } = options;
@@ -215,7 +222,7 @@ export function logOperations(db: D1Database) {
 			const order = after ? 'ASC' : 'DESC';
 			const { results } = await db
 				.prepare(
-					`SELECT ${LOG_COLUMNS} FROM log_entries ${where(conditions)}
+					`SELECT ${LISTED_COLUMNS} FROM log_entries ${where(conditions)}
 					ORDER BY at ${order}, id ${order} LIMIT ?`
 				)
 				.bind(...values, limit + 1)

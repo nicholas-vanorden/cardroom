@@ -1,9 +1,49 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { createCardRoom, type NewLogEntry } from './index.ts';
+import { createCardRoom, type NewLogEntry, type TournamentFields } from './index.ts';
 import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
+import { ADMIN } from '../../../test/admin.ts';
 
 const room = () => createCardRoom(env.DB);
+
+function tournamentFields(name: string): TournamentFields {
+	return {
+		name,
+		startsAt: '2026-12-18T19:00',
+		registrationDeadline: '',
+		buyIn: '60',
+		rebuyPrice: '',
+		rebuyChips: '',
+		rebuyPeriod: '',
+		addOnPrice: '',
+		addOnChips: '',
+		dealerAppreciationPrice: '',
+		dealerAppreciationChips: '',
+		dealerAppreciationWithRebuys: false,
+		startingChips: '20000',
+		notes: '',
+		seatLimit: '40',
+		showRegistrantNames: false,
+		countsTowardLeaderboard: true
+	};
+}
+
+async function createTournament(name = 'Friday Deep Stack') {
+	const result = await room().createTournament(tournamentFields(name), minute(0), ADMIN);
+	if (!result.ok) throw new Error('expected a Draft');
+	return result.tournament.id;
+}
+
+async function addPlayer(firstName: string, lastName: string) {
+	const result = await room().addPlayer({ firstName, lastName, email: '' }, minute(0), ADMIN);
+	if (!result.ok) throw new Error('expected a Player');
+	return result.player.id;
+}
+
+/** The test's own entries, leaving out those its setup recorded. */
+async function entriesWith(message: string) {
+	return (await room().listLog({ limit: 50 })).entries.filter((e) => e.message === message);
+}
 
 /** One entry a minute from 18:00 UTC on Dec 1, 2026. */
 function minute(n: number): Date {
@@ -25,19 +65,21 @@ const messages = (page: { entries: { message: string }[] }) => page.entries.map(
 
 describe('record', () => {
 	it('stores an entry with everything it was given', async () => {
+		const tournamentId = await createTournament();
+		const playerId = await addPlayer('Ada', 'Lovelace');
+		const relatedPlayerId = await addPlayer('Alan', 'Turing');
 		await room().record({
 			at: new Date('2026-12-01T18:30:00Z'),
 			kind: 'admin',
 			level: 'warning',
 			actor: 'admin@example.com',
 			message: 'Cancelled Thursday Night Hold\'em.',
-			tournamentId: 7,
-			playerId: 12,
-			relatedPlayerId: 13
+			tournamentId,
+			playerId,
+			relatedPlayerId
 		});
 
-		const { entries } = await room().listLog({ limit: 50 });
-		expect(entries).toEqual([
+		expect(await entriesWith("Cancelled Thursday Night Hold'em.")).toEqual([
 			{
 				id: expect.any(Number),
 				at: '2026-12-01T18:30:00.000Z',
@@ -45,9 +87,9 @@ describe('record', () => {
 				level: 'warning',
 				actor: 'admin@example.com',
 				message: "Cancelled Thursday Night Hold'em.",
-				tournamentId: 7,
-				playerId: 12,
-				relatedPlayerId: 13
+				tournamentId,
+				playerId,
+				relatedPlayerId
 			}
 		]);
 	});
@@ -232,6 +274,60 @@ describe('listLog', () => {
 
 			expect((await room().listLog({ limit: 2 })).older).toBeNull();
 		});
+	});
+});
+
+describe('links', () => {
+	it('leaves out a Tournament that has since been deleted, keeping the Player links', async () => {
+		const tournamentId = await createTournament();
+		const playerId = await addPlayer('Ada', 'Lovelace');
+		const relatedPlayerId = await addPlayer('Alan', 'Turing');
+		await room().record(entry({ message: 'Linked.', tournamentId, playerId, relatedPlayerId }));
+
+		await env.DB.prepare('DELETE FROM tournaments WHERE id = ?').bind(tournamentId).run();
+
+		expect(await entriesWith('Linked.')).toEqual([
+			expect.objectContaining({ tournamentId: null, playerId, relatedPlayerId })
+		]);
+	});
+
+	it('leaves out a Player merged away, keeping the Tournament and other Player links', async () => {
+		const tournamentId = await createTournament();
+		const duplicate = await addPlayer('Ada', 'L');
+		const survivor = await addPlayer('Ada', 'Lovelace');
+		const other = await addPlayer('Alan', 'Turing');
+		await room().record(entry({ message: 'Linked.', tournamentId, playerId: duplicate, relatedPlayerId: other }));
+
+		await room().mergePlayers(duplicate, survivor, minute(1), ADMIN);
+
+		expect(await entriesWith('Linked.')).toEqual([
+			expect.objectContaining({ tournamentId, playerId: null, relatedPlayerId: other })
+		]);
+	});
+
+	it('leaves out an other Player that has since been deleted, keeping the rest', async () => {
+		const tournamentId = await createTournament();
+		const playerId = await addPlayer('Ada', 'Lovelace');
+		const relatedPlayerId = await addPlayer('Alan', 'Turing');
+		await room().record(entry({ message: 'Linked.', tournamentId, playerId, relatedPlayerId }));
+
+		await env.DB.prepare('DELETE FROM players WHERE id = ?').bind(relatedPlayerId).run();
+
+		expect(await entriesWith('Linked.')).toEqual([
+			expect.objectContaining({ tournamentId, playerId, relatedPlayerId: null })
+		]);
+	});
+
+	it('keeps the ids as stored, so a link never points at a different row', async () => {
+		await room().record(entry({ message: 'Never existed.', tournamentId: 9999, playerId: 9998, relatedPlayerId: 9997 }));
+
+		expect(await entriesWith('Never existed.')).toEqual([
+			expect.objectContaining({ tournamentId: null, playerId: null, relatedPlayerId: null })
+		]);
+		const stored = await env.DB.prepare(
+			`SELECT tournament_id, player_id, related_player_id FROM log_entries WHERE message = 'Never existed.'`
+		).first();
+		expect(stored).toEqual({ tournament_id: 9999, player_id: 9998, related_player_id: 9997 });
 	});
 });
 

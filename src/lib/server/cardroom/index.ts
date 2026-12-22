@@ -18,6 +18,7 @@ import { weeklyTournaments } from './weekly-tournaments.ts';
 
 export type {
 	AddPlayerResult,
+	DeletePlayerResult,
 	NewPlayerErrors,
 	NewPlayerFields,
 	Player,

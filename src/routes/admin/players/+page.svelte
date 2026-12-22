@@ -14,6 +14,10 @@
 	<title>{pageTitle('Admin · Players')}</title>
 </svelte:head>
 
+{#if data.deleted}
+	<p class="message success" role="status">Deleted {data.deleted}.</p>
+{/if}
+
 <h1>Players</h1>
 
 <form method="POST" action="?/add" class="add card" novalidate>

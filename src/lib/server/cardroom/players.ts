@@ -1,4 +1,4 @@
-import { adminEntry, logStatement } from './log.ts';
+import { adminEntry, logStatement, logStatementIfChanged } from './log.ts';
 
 /** Loose on purpose: something@something.something, with no spaces. */
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -53,6 +53,11 @@ export type AddPlayerResult =
 	| { ok: true; player: Player }
 	| { ok: false; errors: NewPlayerErrors; clashes?: PlayerClashes };
 
+export type DeletePlayerResult =
+	/** `name` is the deleted Player's full name, for the Admin's confirmation. */
+	| { ok: true; name: string }
+	| { ok: false; error: string };
+
 /** A players row, as selected with PLAYER_COLUMNS. */
 export interface PlayerRow {
 	id: number;
@@ -70,6 +75,12 @@ const SEARCH_LIMIT = 20;
 /** Escapes text for a LIKE pattern with a backslash as its ESCAPE character, so % and _ match themselves. */
 function likeContains(text: string): string {
 	return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/** Joins phrases as a sentence would: "a", "a and b", "a, b, and c". */
+function listed(phrases: string[]): string {
+	if (phrases.length <= 2) return phrases.join(' and ');
+	return `${phrases.slice(0, -1).join(', ')}, and ${phrases[phrases.length - 1]}`;
 }
 
 /** A Player's details, validated and tidied for storage. */
@@ -276,6 +287,59 @@ export function playerOperations(db: D1Database) {
 		async searchPlayers(query: string): Promise<Player[]> {
 			if (query.trim() === '') return [];
 			return findPlayers(query, SEARCH_LIMIT);
+		},
+
+		/**
+		 * Deletes a Player, such as a test Player, along with their remaining Registrations and the
+		 * emails still waiting to be sent to them. Refused, with every reason named and nothing
+		 * changed, while they're in any Tournament's Results, on any Weekly Result, or holding a
+		 * seat or Waitlist spot for a Published Tournament that hasn't started.
+		 */
+		async deletePlayer(id: number, now: Date, adminEmail: string): Promise<DeletePlayerResult> {
+			const player = await db.prepare(`SELECT ${PLAYER_COLUMNS} FROM players WHERE id = ?`).bind(id).first<PlayerRow>();
+			if (!player) return { ok: false, error: 'Player not found.' };
+			const name = `${player.first_name} ${player.last_name}`;
+
+			const [inResults, weeklyResults, registeredFor] = await db.batch<{ name: string } & { count: number }>([
+				db
+					.prepare(
+						`SELECT t.name FROM entries e JOIN tournaments t ON t.id = e.tournament_id
+						WHERE e.player_id = ? ORDER BY t.starts_at, t.id`
+					)
+					.bind(id),
+				db.prepare(`SELECT COUNT(*) AS count FROM weekly_result_players WHERE player_id = ?`).bind(id),
+				db
+					.prepare(
+						`SELECT t.name FROM registrations r JOIN tournaments t ON t.id = r.tournament_id
+						WHERE r.player_id = ? AND r.status IN ('confirmed', 'waitlisted')
+							AND t.status = 'published' AND t.starts_at > ?
+						ORDER BY t.starts_at, t.id`
+					)
+					.bind(id, now.toISOString())
+			]);
+			const reasons: string[] = [];
+			if (inResults.results.length > 0) reasons.push(`in the Results for ${listed(inResults.results.map((r) => r.name))}`);
+			const weeklyCount = weeklyResults.results[0].count;
+			if (weeklyCount > 0) reasons.push(`on ${weeklyCount} Weekly ${weeklyCount === 1 ? 'Result' : 'Results'}`);
+			if (registeredFor.results.length > 0) {
+				reasons.push(`registered for ${listed(registeredFor.results.map((r) => r.name))}`);
+			}
+			if (reasons.length > 0) {
+				return { ok: false, error: `${name} can't be deleted: they're ${listed(reasons)}. Remove those first.` };
+			}
+
+			// Foreign keys don't cascade, so the Registrations go before the Player. If anything was
+			// recorded against the Player since the checks, deleting them fails and nothing changes.
+			await db.batch([
+				db.prepare(`DELETE FROM registrations WHERE player_id = ?`).bind(id),
+				...(player.email === null
+					? []
+					: [db.prepare(`DELETE FROM outbox_emails WHERE recipient = ? AND sent_at IS NULL`).bind(player.email)]),
+				db.prepare(`DELETE FROM players WHERE id = ?`).bind(id),
+				// No link: the Player is gone.
+				logStatementIfChanged(db, adminEntry(now, adminEmail, `Deleted Player ${name}`))
+			]);
+			return { ok: true, name };
 		},
 
 		/** Every Player for the Admin's list, in name order, narrowed as searchPlayers does when `query` isn't blank. */

@@ -8,10 +8,14 @@ import type { Actions, PageServerLoad } from './$types';
 // browser's page request (one that prefers text/html) and this page's form actions here, and the
 // picker's fetches there.
 
-/** Every Player, or those matching `?q=`, for the Admin to open and edit or merge. */
+/**
+ * Every Player, or those matching `?q=`, for the Admin to open and edit or merge, and the name of
+ * the Player just deleted, from the URL the delete action redirected to.
+ */
 export const load: PageServerLoad = async ({ url }) => {
 	const query = url.searchParams.get('q') ?? '';
-	return { query, players: await cardRoom().listPlayers(query) };
+	const deleted = url.searchParams.get('deleted') || null;
+	return { query, deleted, players: await cardRoom().listPlayers(query) };
 };
 
 export const actions: Actions = {

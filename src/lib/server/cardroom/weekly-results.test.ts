@@ -199,6 +199,71 @@ describe('refusing a Weekly Result', () => {
 		});
 	});
 
+	it('refuses a place inside a Chop, naming the Players who share it and highlighting the place', async () => {
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		const grace = await addPlayer('Grace', 'Hopper');
+
+		const result = await createCardRoom(env.DB).saveWeeklyResult(
+			null,
+			fields(sunday.id, '2026-12-13', [played(ada.id, '1'), played(alan.id, '1'), played(grace.id, '2')]),
+			now,
+			ADMIN
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: { players: 'Ada Lovelace and Alan Turing share 1st, so the next place is 3rd.' },
+			placeErrors: { [grace.id]: 'Use a place of 3 or more.' }
+		});
+		expect(await createCardRoom(env.DB).listWeeklyResultsBySeries()).toEqual([]);
+	});
+
+	it('names every Player in a three-way Chop, and refuses any place the Chop covers', async () => {
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		const grace = await addPlayer('Grace', 'Hopper');
+		const barbara = await addPlayer('Barbara', 'Liskov');
+		const edsger = await addPlayer('Edsger', 'Dijkstra');
+
+		const result = await createCardRoom(env.DB).saveWeeklyResult(
+			null,
+			fields(sunday.id, '2026-12-13', [
+				played(ada.id, '2'),
+				played(alan.id, '2'),
+				played(grace.id, '2'),
+				played(barbara.id, '3'),
+				played(edsger.id, '4')
+			]),
+			now,
+			ADMIN
+		);
+
+		expect(result).toEqual({
+			ok: false,
+			errors: { players: 'Ada Lovelace, Alan Turing and Grace Hopper share 2nd, so the next place is 5th.' },
+			placeErrors: { [barbara.id]: 'Use a place of 5 or more.', [edsger.id]: 'Use a place of 5 or more.' }
+		});
+	});
+
+	it('accepts Chops numbered the usual way, gaps included', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const players = await Promise.all(['A', 'B', 'C', 'D', 'E', 'F'].map((n) => addPlayer(n, 'Player')));
+		const places = ['2', '1', '2', '4', '7', ''];
+
+		const result = await room.saveWeeklyResult(
+			null,
+			fields(sunday.id, '2026-12-13', players.map((p, i) => played(p.id, places[i]))),
+			now,
+			ADMIN
+		);
+
+		expect(result).toMatchObject({ ok: true });
+	});
+
 	it('reports every problem at once', async () => {
 		const result = await createCardRoom(env.DB).saveWeeklyResult(null, fields(999, '', []), now, ADMIN);
 
@@ -315,6 +380,30 @@ describe('editing a Weekly Result', () => {
 		expect(await room.getWeeklyResult(id)).toEqual(before);
 	});
 
+	it('refuses an edit with a place inside a Chop, and keeps what was there', async () => {
+		const room = createCardRoom(env.DB);
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		const grace = await addPlayer('Grace', 'Hopper');
+		const id = await post(sunday.id, '2026-12-13', [played(ada.id, '1'), played(alan.id, '2'), played(grace.id, '3')]);
+		const before = await room.getWeeklyResult(id);
+
+		const saved = await room.saveWeeklyResult(
+			id,
+			fields(sunday.id, '2026-12-13', [played(ada.id, '1'), played(alan.id, '1'), played(grace.id, '2')]),
+			now,
+			ADMIN
+		);
+
+		expect(saved).toEqual({
+			ok: false,
+			errors: { players: 'Ada Lovelace and Alan Turing share 1st, so the next place is 3rd.' },
+			placeErrors: { [grace.id]: 'Use a place of 3 or more.' }
+		});
+		expect(await room.getWeeklyResult(id)).toEqual(before);
+	});
+
 	it('refuses to edit a Weekly Result that does not exist', async () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
@@ -384,7 +473,7 @@ describe('Series Leaderboard', () => {
 		expect(await pointsByName()).toEqual({ Ada: 1 });
 	});
 
-	it('adds a bonus of 10, 7, 5, 3 and 2 for 1st to 5th, and none for 6th or lower', async () => {
+	it('gives 10, 7, 5, 3 and 2 for 1st to 5th with no participation Point on top, and 1 for 6th or lower', async () => {
 		const sunday = await addWeeklyTournament();
 		const names = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Twelfth', 'Busted'];
 		const players = await Promise.all(names.map((n) => addPlayer(n, 'Player')));
@@ -392,25 +481,81 @@ describe('Series Leaderboard', () => {
 		await post(sunday.id, '2026-12-13', players.map((p, i) => played(p.id, places[i])));
 
 		expect(await pointsByName()).toEqual({
-			First: 11,
-			Second: 8,
-			Third: 6,
-			Fourth: 4,
-			Fifth: 3,
+			First: 10,
+			Second: 7,
+			Third: 5,
+			Fourth: 3,
+			Fifth: 2,
 			Sixth: 1,
 			Twelfth: 1,
 			Busted: 1
 		});
 	});
 
-	it('gives each Player who shares a place the full bonus for it', async () => {
+	it('splits a two-way Chop for 1st, rounding up, and counts it as a win for each', async () => {
 		const sunday = await addWeeklyTournament();
 		const ada = await addPlayer('Ada', 'Lovelace');
 		const alan = await addPlayer('Alan', 'Turing');
 		const grace = await addPlayer('Grace', 'Hopper');
-		await post(sunday.id, '2026-12-13', [played(ada.id, '2'), played(alan.id, '2'), played(grace.id, '1')]);
+		await post(sunday.id, '2026-12-13', [played(ada.id, '1'), played(alan.id, '1'), played(grace.id, '3')]);
 
-		expect(await pointsByName()).toEqual({ Grace: 11, Ada: 8, Alan: 8 });
+		const board = await createCardRoom(env.DB).getSeriesLeaderboard();
+
+		// (10 + 7) / 2 = 8.5, rounded up.
+		expect(board!.rows.map((r) => [r.firstName, r.points, r.wins])).toEqual([
+			['Ada', 9, 1],
+			['Alan', 9, 1],
+			['Grace', 5, 0]
+		]);
+	});
+
+	it('splits a three-way Chop for 1st over the three places it covers', async () => {
+		const sunday = await addWeeklyTournament();
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		const grace = await addPlayer('Grace', 'Hopper');
+		const barbara = await addPlayer('Barbara', 'Liskov');
+		await post(sunday.id, '2026-12-13', [
+			played(ada.id, '1'),
+			played(alan.id, '1'),
+			played(grace.id, '1'),
+			played(barbara.id, '4')
+		]);
+
+		// (10 + 7 + 5) / 3 = 7.33, rounded up.
+		expect(await pointsByName()).toEqual({ Ada: 8, Alan: 8, Grace: 8, Barbara: 3 });
+	});
+
+	it('splits a Chop below 1st, reaching into the places below 5th', async () => {
+		const sunday = await addWeeklyTournament();
+		const names = ['Grace', 'Ada', 'Alan', 'Barbara', 'Edsger', 'Ken', 'Linus'];
+		const players = await Promise.all(names.map((n) => addPlayer(n, 'Player')));
+		const places = ['1', '2', '2', '5', '5', '7', '7'];
+		await post(sunday.id, '2026-12-13', players.map((p, i) => played(p.id, places[i])));
+
+		expect(await pointsByName()).toEqual({
+			Grace: 10,
+			// (7 + 5) / 2.
+			Ada: 6,
+			Alan: 6,
+			// (2 + 1) / 2 = 1.5, rounded up.
+			Barbara: 2,
+			Edsger: 2,
+			Ken: 1,
+			Linus: 1
+		});
+	});
+
+	it('works out each Chop within its own Weekly Result', async () => {
+		const sunday = await addWeeklyTournament();
+		const monday = await addWeeklyTournament('Monday Bounty', '1');
+		const ada = await addPlayer('Ada', 'Lovelace');
+		const alan = await addPlayer('Alan', 'Turing');
+		await post(sunday.id, '2026-12-06', [played(ada.id, '1'), played(alan.id, '2')]);
+		await post(monday.id, '2026-12-07', [played(ada.id, '2'), played(alan.id, '1')]);
+
+		// 1st on two different Weekly Results is not a Chop: 10 + 7 each.
+		expect(await pointsByName()).toEqual({ Ada: 17, Alan: 17 });
 	});
 
 	it('adds up each Player’s Points, played, cashes and wins across the Series, highest Points first', async () => {
@@ -437,8 +582,10 @@ describe('Series Leaderboard', () => {
 				label: 'Series 1 · Dec 6 – Dec 13, 2026'
 			},
 			rows: [
-				{ rank: 1, rankLabel: '1', playerId: alan.id, firstName: 'Alan', lastName: 'Turing', points: 25, played: 3, cashes: 3, wins: 1 },
-				{ rank: 2, rankLabel: '2', playerId: ada.id, firstName: 'Ada', lastName: 'Lovelace', points: 22, played: 2, cashes: 2, wins: 2 },
+				// 7 + 9 (a Chop for 1st) + 5.
+				{ rank: 1, rankLabel: '1', playerId: alan.id, firstName: 'Alan', lastName: 'Turing', points: 21, played: 3, cashes: 3, wins: 1 },
+				// 10 + 9 (a Chop for 1st).
+				{ rank: 2, rankLabel: '2', playerId: ada.id, firstName: 'Ada', lastName: 'Lovelace', points: 19, played: 2, cashes: 2, wins: 2 },
 				{ rank: 3, rankLabel: '3', playerId: grace.id, firstName: 'Grace', lastName: 'Hopper', points: 2, played: 2, cashes: 0, wins: 0 },
 				{ rank: 4, rankLabel: '4', playerId: barbara.id, firstName: 'Barbara', lastName: 'Liskov', points: 1, played: 1, cashes: 1, wins: 0 }
 			]
@@ -463,9 +610,9 @@ describe('Series Leaderboard', () => {
 		const board = await createCardRoom(env.DB).getSeriesLeaderboard();
 
 		expect(board!.rows.map((r) => [r.rankLabel, r.firstName, r.points])).toEqual([
-			['1', 'Ada', 11],
-			['T-2', 'Alan', 6],
-			['T-2', 'Grace', 6],
+			['1', 'Ada', 10],
+			['T-2', 'Alan', 4],
+			['T-2', 'Grace', 4],
 			['T-4', 'Barbara', 1],
 			['T-4', 'Edsger', 1]
 		]);
@@ -481,10 +628,10 @@ describe('Series Leaderboard', () => {
 		const second = await post(sunday.id, '2026-12-13', [played(ada.id), played(alan.id)]);
 
 		await room.saveWeeklyResult(first, fields(sunday.id, '2026-12-06', [played(ada.id), played(alan.id, '1')]), now, ADMIN);
-		expect(await pointsByName()).toEqual({ Alan: 12, Ada: 2 });
+		expect(await pointsByName()).toEqual({ Alan: 11, Ada: 2 });
 
 		await room.deleteWeeklyResult(second, new Date(), ADMIN);
-		expect(await pointsByName()).toEqual({ Alan: 11, Ada: 1 });
+		expect(await pointsByName()).toEqual({ Alan: 10, Ada: 1 });
 	});
 });
 
@@ -597,7 +744,7 @@ describe('removing a Weekly Tournament that has Weekly Results', () => {
 
 		const board = await room.getSeriesLeaderboard();
 		expect(board!.rows.map((r) => [r.firstName, r.points, r.wins])).toEqual([
-			['Ada', 11, 1],
+			['Ada', 10, 1],
 			['Alan', 1, 0]
 		]);
 	});
@@ -659,7 +806,7 @@ describe('restoring a Retired Weekly Tournament', () => {
 		expect(await room.listPublicWeeklyTournaments()).toEqual([sunday]);
 		await post(sunday.id, '2026-12-13', [played(ada.id)]);
 		const board = await room.getSeriesLeaderboard();
-		expect(board!.rows.map((r) => [r.firstName, r.points, r.played])).toEqual([['Ada', 12, 2]]);
+		expect(board!.rows.map((r) => [r.firstName, r.points, r.played])).toEqual([['Ada', 11, 2]]);
 	});
 
 	it('refuses a Weekly Tournament that is not Retired', async () => {

@@ -152,7 +152,7 @@ function parseEntry(fields: EntryFields): { ok: true; entry: EntrySettings } | {
 }
 
 /** A place as an ordinal: 1st, 2nd, 3rd, 4th, 11th, 21st, 112th. */
-function ordinal(place: number): string {
+export function ordinal(place: number): string {
 	const lastTwo = place % 100;
 	if (lastTwo >= 11 && lastTwo <= 13) return `${place}th`;
 	const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[place % 10] ?? 'th';

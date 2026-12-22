@@ -317,16 +317,16 @@ describe('after a merge', () => {
 		const rows = async () =>
 			(await room.getSeriesLeaderboard())?.rows.map((r) => [r.rankLabel, `${r.firstName} ${r.lastName}`, r.points, r.played, r.cashes, r.wins]);
 		expect(await rows()).toEqual([
-			['1', 'Alan Turing', 19, 2, 2, 1],
-			['2', 'Ada King', 11, 1, 1, 1],
-			['3', 'Ada Lovelace', 8, 1, 1, 0]
+			['1', 'Alan Turing', 17, 2, 2, 1],
+			['2', 'Ada King', 10, 1, 1, 1],
+			['3', 'Ada Lovelace', 7, 1, 1, 0]
 		]);
 
 		expect(await room.mergePlayers(duplicate, survivor, new Date(), ADMIN)).toEqual({ ok: true });
 
 		expect(await rows()).toEqual([
-			['T-1', 'Ada Lovelace', 19, 2, 2, 1],
-			['T-1', 'Alan Turing', 19, 2, 2, 1]
+			['T-1', 'Ada Lovelace', 17, 2, 2, 1],
+			['T-1', 'Alan Turing', 17, 2, 2, 1]
 		]);
 	});
 

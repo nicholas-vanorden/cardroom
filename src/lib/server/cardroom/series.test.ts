@@ -181,8 +181,8 @@ describe('a Weekly Result in an ended Series', () => {
 		]);
 		const board = await room.getSeriesLeaderboard(1);
 		expect(board!.rows.map((r) => [r.firstName, r.points])).toEqual([
-			['Ada', 11],
-			['Alan', 8]
+			['Ada', 10],
+			['Alan', 7]
 		]);
 	});
 });
@@ -238,10 +238,10 @@ describe('the Series Leaderboard of a chosen Series', () => {
 		const series2 = await room.getSeriesLeaderboard(2);
 
 		expect(series1!.rows.map((r) => [r.firstName, r.points])).toEqual([
-			['Ada', 11],
+			['Ada', 10],
 			['Alan', 1]
 		]);
-		expect(series2!.rows.map((r) => [r.firstName, r.points])).toEqual([['Alan', 11]]);
+		expect(series2!.rows.map((r) => [r.firstName, r.points])).toEqual([['Alan', 10]]);
 		expect([series1!.series.current, series2!.series.current]).toEqual([false, true]);
 	});
 

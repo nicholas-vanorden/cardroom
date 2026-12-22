@@ -22,6 +22,10 @@
 			if (!confirm(message)) event.preventDefault();
 		};
 	}
+
+	function confirmDelete(event: SubmitEvent) {
+		if (!confirm(`Delete ${fullName(data.player)}? This can't be undone.`)) event.preventDefault();
+	}
 </script>
 
 <svelte:head>
@@ -102,6 +106,19 @@
 	{/if}
 </section>
 
+<form method="POST" action="?/delete" class="delete card" onsubmit={confirmDelete}>
+	<h2>Delete Player</h2>
+	<p>
+		Delete {fullName(data.player)}, such as a test Player, with their other Registrations and any emails still
+		waiting to be sent to them. A Player who is in Results, on a Weekly Result, or registered for an upcoming
+		Tournament can't be deleted until those are removed.
+	</p>
+	{#if form?.deleteError}
+		<p class="message error" role="alert">{form.deleteError}</p>
+	{/if}
+	<button type="submit" class="danger">Delete Player</button>
+</form>
+
 <style>
 	.player-form {
 		display: grid;
@@ -150,7 +167,14 @@
 		border-color: var(--color-felt-border);
 	}
 
-	.merge .message {
+	.delete {
+		max-width: 40rem;
+		margin-top: 32px;
+		border-color: var(--color-felt-border);
+	}
+
+	.merge .message,
+	.delete .message {
 		background: var(--color-bg);
 	}
 

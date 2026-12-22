@@ -33,5 +33,16 @@ export const actions: Actions = {
 		const result = await cardRoom().mergePlayers(playerIdParam(params.id), survivorId, new Date(), actingAdmin(locals));
 		if (!result.ok) return fail(400, { mergeError: result.error });
 		redirect(303, `/admin/players/${survivorId}`);
+	},
+
+	/** Deletes this Player, or shows why they can't be deleted, and tells the Players list which Player went. */
+	delete: async ({ params, locals }) => {
+		const id = playerIdParam(params.id);
+		const result = await cardRoom().deletePlayer(id, new Date(), actingAdmin(locals));
+		if (!result.ok) {
+			if (!(await cardRoom().getPlayer(id))) error(404, result.error);
+			return fail(400, { deleteError: result.error });
+		}
+		redirect(303, `/admin/players?${new URLSearchParams({ deleted: result.name })}`);
 	}
 };
